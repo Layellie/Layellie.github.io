@@ -20,7 +20,8 @@
       "professionalFilter": false,
       "avatarPath": "/media/profile/avatar/layellie-pp.webp",
       "bannerPath": "/media/profile/banner/layellie-banner.webp"
-    }
+    },
+    "availabilityTone": "working"
   },
   "tr": {
     "nav": {
@@ -33,7 +34,7 @@
       "mail": "Mail at"
     },
     "hero": {
-      "available": "Yeni projelere açığım",
+      "available": "Admongrel · SEO & Web Developer (Yarı zamanlı)",
       "location": "Bursa, Türkiye",
       "role": "Full-Stack Developer & Sistem Geliştirici",
       "tagline": "Sistem seviyesindeki optimizasyondan ölçeklenebilir web mimarilerine kadar; performansı ölçülebilir biçimde artıran, temiz ve sürdürülebilir yazılımlar tasarlıyorum.",
@@ -147,6 +148,13 @@
           "tag": "Lisans",
           "title": "Anadolu Üniversitesi AÖF · Yönetim Bilişim Sistemleri",
           "detail": "DGS ile geçiş yaptım. Lisans eğitimime devam ederken açık kaynak masaüstü ve web projeleri geliştirmeyi sürdürüyorum.",
+          "active": true
+        },
+        {
+          "period": "Ara 2026 — Devam",
+          "tag": "Deneyim · Yarı Zamanlı",
+          "title": "Admongrel · SEO & Web Developer",
+          "detail": "Bursa, Türkiye (Uzaktan, yarı zamanlı). Connected TV ve HbbTV reklam teknolojileri geliştiren Admongrel'de şirket sitesinin teknik SEO ve web tarafında çalışıyorum.",
           "active": true
         }
       ]
@@ -293,7 +301,7 @@
       "mail": "Email me"
     },
     "hero": {
-      "available": "Open to new projects",
+      "available": "SEO & Web Developer at Admongrel (Part-time)",
       "location": "Bursa, Turkey",
       "role": "Full-Stack Developer & Systems Engineer",
       "tagline": "From system-level optimization to scalable web architectures — I design clean, maintainable software that improves performance in measurable ways.",
@@ -407,6 +415,13 @@
           "tag": "Bachelor's",
           "title": "Anadolu University OEF · Management Information Systems",
           "detail": "Transferred via DGS. Continuing my bachelor's degree while building open-source desktop and web projects.",
+          "active": true
+        },
+        {
+          "period": "Dec 2026 — Present",
+          "tag": "Experience · Part-time",
+          "title": "Admongrel · SEO & Web Developer",
+          "detail": "Bursa, Turkey (Remote, part-time). Working on technical SEO and web development for the company website at Admongrel, a Connected TV and HbbTV ad-tech company.",
           "active": true
         }
       ]
