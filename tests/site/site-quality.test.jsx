@@ -3,7 +3,7 @@ import { access } from "node:fs/promises";
 import path from "node:path";
 import { StrictMode, useRef } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import App from "../../src/App.jsx";
 import LegacyProjectVisual from "../../src/components/LegacyProjectVisuals.jsx";
 import { portfolioFiles } from "../../src/content/loadContent.js";
@@ -11,6 +11,7 @@ import { buildContentView } from "../../src/content/contentView.js";
 import { renderNoScriptSummary } from "../../build/prerender-shell.js";
 import { runViewTransition } from "../../src/site/lib/viewTransition.js";
 import { useModalDialog } from "../../src/site/hooks/useModalDialog.js";
+import { Reveal } from "../../src/site/components/UiPrimitives.jsx";
 
 let reducedMotionMatches = false;
 
@@ -326,6 +327,41 @@ describe("interactive project visuals and view transitions", () => {
     } finally {
       HTMLDialogElement.prototype.showModal = origShowModal;
       HTMLDialogElement.prototype.close = origClose;
+    }
+  });
+
+  it("toggles Reveal is-inview bidirectionally on scroll enter and leave by default", () => {
+    let observerCallback = null;
+    const OrigIO = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = class {
+      constructor(cb) {
+        observerCallback = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+
+    try {
+      const { container } = render(
+        <Reveal x={-80} y={0}>
+          <span>Animasyon</span>
+        </Reveal>,
+      );
+      const box = container.firstChild;
+      expect(box.classList.contains("is-inview")).toBe(false);
+      expect(box.style.getPropertyValue("--rx")).toBe("-80px");
+
+      act(() => observerCallback([{ isIntersecting: true }]));
+      expect(box.classList.contains("is-inview")).toBe(true);
+
+      act(() => observerCallback([{ isIntersecting: false }]));
+      expect(box.classList.contains("is-inview")).toBe(false);
+
+      act(() => observerCallback([{ isIntersecting: true }]));
+      expect(box.classList.contains("is-inview")).toBe(true);
+    } finally {
+      globalThis.IntersectionObserver = OrigIO;
     }
   });
 });

@@ -59,8 +59,8 @@ function DeferredProjectVisual(props) {
   );
 }
 
-// Görünüme girince 0'dan hedef değere tek seferlik sayan animasyonlu sayaç.
-function Counter({ value, duration = 1.15 }) {
+// Görünüme girince 0'dan hedef değere sayan çift yönlü animasyonlu sayaç.
+function Counter({ value, duration = 2.4 }) {
   const ref = useRef(null);
   const [inView, setInView] = useState(
     () => typeof IntersectionObserver === "undefined" || prefersReducedMotion(),
@@ -69,29 +69,27 @@ function Counter({ value, duration = 1.15 }) {
 
   useEffect(() => {
     const el = ref.current;
-    if (inView || !el || typeof IntersectionObserver === "undefined") {
+    if (!el || typeof IntersectionObserver === "undefined") {
       setInView(true);
       return undefined;
     }
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          observer.disconnect();
-        }
-      },
+      ([entry]) => setInView(entry.isIntersecting),
       { rootMargin: "-40px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [inView]);
+  }, []);
 
   useEffect(() => {
     if (prefersReducedMotion()) {
       setDisplay(value);
       return undefined;
     }
-    if (!inView) return undefined;
+    if (!inView) {
+      setDisplay(0);
+      return undefined;
+    }
     let frame = 0;
     const start = performance.now();
     const tick = (now) => {
@@ -408,7 +406,7 @@ function RepoCard({ repo, noDesc }) {
       href={repo.html_url}
       target="_blank"
       rel="noreferrer"
-      className="group flex h-full flex-col rounded-2xl border border-line bg-surface/40 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-[#34343c] hover:bg-surface"
+      className="group flex h-full flex-col rounded-2xl border border-line bg-surface/40 p-5 transition-all duration-500 hover:-translate-y-1 hover:border-[#34343c] hover:bg-surface"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2 font-medium">
@@ -447,7 +445,7 @@ function RepoCard({ repo, noDesc }) {
 function MoreRepos({ repos, labels }) {
   if (!repos.length) return null;
   return (
-    <Reveal delay={0.08}>
+    <Reveal delay={0.1}>
       <div className="mt-12 md:mt-16">
         <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-faint">
           <Sparkles className="h-3.5 w-3.5" /> {labels.title}
@@ -499,11 +497,11 @@ function ProjectCard({
     [project.status, latestTag],
   );
   return (
-    <Reveal y={22}>
+    <Reveal y={0} x={reverse ? 90 : -90}>
       <TiltCard maxTilt={3} className="rounded-3xl">
         <article
           data-project-id={project.id}
-          className="group grid grid-cols-1 items-center gap-8 rounded-3xl border border-line bg-surface/30 p-6 transition-colors duration-300 hover:border-[#33333a] md:p-8 lg:grid-cols-12 lg:gap-12 lg:p-10"
+          className="group grid grid-cols-1 items-center gap-8 rounded-3xl border border-line bg-surface/30 p-6 transition-colors duration-500 hover:border-[#33333a] md:p-8 lg:grid-cols-12 lg:gap-12 lg:p-10"
         >
           <div className={`lg:col-span-6 ${reverse ? "lg:order-2" : ""}`}>
             <DeferredProjectVisual

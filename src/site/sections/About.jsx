@@ -14,13 +14,8 @@ function TimelineItem({ item, side }) {
       return undefined;
     }
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "-48px" },
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: "-60px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -81,7 +76,7 @@ export function About() {
           ))}
         </div>
 
-        <Reveal delay={0.08} y={20} className="lg:col-span-5">
+        <Reveal delay={0.1} y={0} x={70} className="lg:col-span-5">
           <SpotlightGroup className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
             {a.facts.map((f) => (
               <div

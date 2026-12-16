@@ -81,7 +81,7 @@ export function ObfuscatedEmail({ email, className = "" }) {
   );
 }
 
-export function Reveal({ children, className = "", delay = 0, y = 20, x = 0, once = true }) {
+export function Reveal({ children, className = "", delay = 0, y = 28, x = 0, once = false }) {
   const ref = useRef(null);
   const [inView, setInView] = useState(() => typeof IntersectionObserver === "undefined");
 
@@ -100,7 +100,7 @@ export function Reveal({ children, className = "", delay = 0, y = 20, x = 0, onc
           setInView(false);
         }
       },
-      { rootMargin: "-48px" },
+      { rootMargin: "-80px" },
     );
     observer.observe(el);
     return () => observer.disconnect();

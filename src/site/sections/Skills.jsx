@@ -69,7 +69,7 @@ function FeatureCard({ item, interactive, active, onSelect }) {
       type={interactive ? "button" : undefined}
       onClick={interactive ? onSelect : undefined}
       aria-pressed={interactive ? active : undefined}
-      className={`group relative block h-full w-full overflow-hidden rounded-2xl border bg-surface/50 p-8 text-left transition-colors duration-300 ${
+      className={`group relative block h-full w-full overflow-hidden rounded-2xl border bg-surface/50 p-8 text-left transition-colors duration-500 ${
         active
           ? "border-accent/60 bg-surface"
           : interactive
@@ -107,7 +107,7 @@ function SkillTile({ item, certifiedLabel, interactive, active, onSelect }) {
       onClick={interactive ? onSelect : undefined}
       aria-pressed={interactive ? active : undefined}
       data-spotlight-item=""
-      className={`spotlight-card group flex h-full w-full flex-col overflow-hidden rounded-2xl border bg-[#0c0c0f] p-6 text-left transition-[transform,border-color,background-color] duration-300 hover:-translate-y-0.5 ${
+      className={`spotlight-card group flex h-full w-full flex-col overflow-hidden rounded-2xl border bg-[#0c0c0f] p-6 text-left transition-all duration-500 hover:-translate-y-1 ${
         interactive ? "cursor-pointer" : ""
       } ${
         active
@@ -293,7 +293,7 @@ export function Skills() {
         {s.focus.map((f, i) => {
           const interactive = Boolean(relationMap[f.title]);
           return (
-            <Reveal key={f.title} delay={i * 0.05} y={20}>
+            <Reveal key={f.title} delay={i * 0.06} y={0} x={i % 2 === 0 ? -80 : 80}>
               <TiltCard maxTilt={5} className="h-full rounded-2xl">
                 <FeatureCard
                   item={f}
@@ -313,8 +313,9 @@ export function Skills() {
           return (
             <Reveal
               key={l.name}
-              delay={Math.min(0.24, i * 0.035)}
-              y={18}
+              delay={i * 0.05}
+              y={0}
+              x={i % 2 === 0 ? -64 : 64}
               className={skillWidthClass(l.width)}
             >
               <SkillTile
@@ -329,7 +330,7 @@ export function Skills() {
         })}
       </SpotlightGroup>
 
-      <Reveal delay={0.08}>
+      <Reveal delay={0.1}>
         <SpotlightCard className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface/40 p-6 md:p-8">
           <div className="relative z-10">
             <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-faint">

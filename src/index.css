@@ -219,16 +219,18 @@ p {
   animation: marquee 60s linear infinite;
 }
 
-/* Meteor / yıldız kayması — sayfanın en arkasında süzülen zarif atmosfer çizgileri */
+/* Meteor / yıldız kayması — sayfanın en arkasında süzülen saf beyaz çizgiler */
 .meteor {
   position: absolute;
-  width: 1px;
+  width: 1.5px;
   border-radius: 9999px;
-  background: linear-gradient(to top,
-      rgba(243, 241, 236, 0.72) 0%,
-      rgba(214, 255, 63, 0.28) 26%,
-      rgba(255, 255, 255, 0) 100%);
-  box-shadow: 0 0 5px rgba(255, 255, 255, 0.22);
+  background: linear-gradient(
+    to top,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.45) 24%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.45);
   opacity: 0;
   transform: translate3d(0, 0, 0) rotate(20deg);
   animation-name: meteor-fall;
@@ -243,12 +245,12 @@ p {
     opacity: 0;
   }
 
-  10% {
-    opacity: 0.45;
+  8% {
+    opacity: 0.75;
   }
 
   85% {
-    opacity: 0.45;
+    opacity: 0.75;
   }
 
   100% {
@@ -322,18 +324,18 @@ p {
   animation: hero-dot 2.6s ease-in-out calc(1.55s + var(--hero-offset, 0s)) infinite;
 }
 
-/* Bölüm ve kart giriş animasyonları (keskin, tek seferlik, düşük mesafeli GPU geçişi) */
+/* Bölüm ve kart giriş animasyonları (IntersectionObserver ile çift yönlü tetiklenir) */
 .reveal {
   opacity: 0;
-  transform: translate3d(var(--rx, 0px), var(--ry, 20px), 0) scale(0.988);
+  transform: translate3d(var(--rx, 0px), var(--ry, 28px), 0);
   transition:
-    opacity 0.58s cubic-bezier(0.16, 1, 0.3, 1) var(--rdelay, 0s),
-    transform 0.58s cubic-bezier(0.16, 1, 0.3, 1) var(--rdelay, 0s);
+    opacity 1.4s cubic-bezier(0.16, 1, 0.3, 1) var(--rdelay, 0s),
+    transform 1.4s cubic-bezier(0.16, 1, 0.3, 1) var(--rdelay, 0s);
 }
 
 .reveal.is-inview {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: translate3d(0, 0, 0);
 }
 
 /* Mobil menü ve komut paleti açılış geçişleri */
@@ -600,28 +602,28 @@ p {
 .tl-item {
   position: relative;
   opacity: 0;
-  transform: translate3d(0, 20px, 0) scale(0.988);
+  transform: translate3d(0, 28px, 0);
   transition:
-    opacity 0.58s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.58s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.3s ease,
-    background-color 0.3s ease,
-    box-shadow 0.3s ease;
+    opacity 1.15s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 1.15s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.35s ease,
+    background-color 0.35s ease,
+    box-shadow 0.35s ease;
 }
 
 .tl-item.is-inview {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: translate3d(0, 0, 0);
 }
 
 .tl-item.is-inview:hover {
-  transform: translate3d(0, -3px, 0) scale(1);
+  transform: translate3d(0, -4px, 0);
   transition:
-    opacity 0.58s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.3s ease,
-    background-color 0.3s ease,
-    box-shadow 0.3s ease;
+    opacity 1.15s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.35s ease,
+    background-color 0.35s ease,
+    box-shadow 0.35s ease;
 }
 
 .tl-item::before {
@@ -688,7 +690,7 @@ p {
   .tl-left {
     margin-right: auto;
     text-align: right;
-    transform: translate3d(-26px, 0, 0) scale(0.988);
+    transform: translate3d(-84px, 0, 0);
   }
 
   .tl-left::before {
@@ -705,7 +707,7 @@ p {
   .tl-right {
     margin-left: auto;
     text-align: left;
-    transform: translate3d(26px, 0, 0) scale(0.988);
+    transform: translate3d(84px, 0, 0);
   }
 
   .tl-right::before {
@@ -719,12 +721,12 @@ p {
 
   .tl-left.is-inview,
   .tl-right.is-inview {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 
   .tl-left.is-inview:hover,
   .tl-right.is-inview:hover {
-    transform: translate3d(0, -3px, 0) scale(1);
+    transform: translate3d(0, -4px, 0);
   }
 }
 

@@ -101,7 +101,7 @@ export function Navbar({ mountStage = 6 }) {
         {lang === "tr" ? "İçeriğe atla" : "Skip to main content"}
       </a>
       <header
-        className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
+        className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${
           scrolled
             ? "border-b border-line/90 bg-canvas/85 shadow-[0_14px_38px_-26px_rgba(0,0,0,0.95)] backdrop-blur-md"
             : "border-b border-transparent"

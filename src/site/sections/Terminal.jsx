@@ -437,7 +437,7 @@ export function Terminal() {
         <SectionHeader index={tt.index} title={tt.title} kicker={tt.kicker} />
       </Reveal>
 
-      <Reveal y={20} delay={0.04}>
+      <Reveal y={36} delay={0.05}>
         <div className="mt-10 overflow-hidden rounded-2xl border border-line bg-[#0b0b0e] shadow-[0_30px_80px_-40px_rgba(0,0,0,0.9)]">
           <div className="flex items-center gap-3 border-b border-line bg-surface/80 px-4 py-3">
             <div className="flex items-center gap-2">
