@@ -15,9 +15,9 @@ import {
   skillWidthClass,
   whenIdle,
 } from "./site/lib/browser.js";
-import { BackToTop, IconSprite, Meteors, ScrollProgress } from "./site/components/UiPrimitives.jsx";
+import { BackToTop, IconSprite, ScrollProgress } from "./site/components/UiPrimitives.jsx";
 import { Navbar } from "./site/sections/Navbar.jsx";
-import { DiscordProfileCard, Hero } from "./site/sections/Hero.jsx";
+import { DiscordProfileCard, Hero, HeroBackdrop } from "./site/sections/Hero.jsx";
 import { Marquee } from "./site/sections/Marquee.jsx";
 import { About } from "./site/sections/About.jsx";
 import { Skills } from "./site/sections/Skills.jsx";
@@ -224,14 +224,8 @@ export default function App() {
       <Navbar mountStage={mountStage} />
 
       <main id="main-content" tabIndex={-1} className="relative z-10 overflow-x-clip focus:outline-none">
-        {/* Hero arka planı: ince mühendislik nokta ızgarası + yumuşak meteorlar */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-screen min-h-[640px] overflow-hidden -z-10"
-        >
-          <div className="hero-grid absolute inset-0 opacity-75" />
-          <Meteors />
-        </div>
+        {/* Hero arka planı: ince mühendislik nokta ızgarası + imleç feneri + meteorlar */}
+        <HeroBackdrop />
 
         <Hero />
         {mountStage >= 1 && (

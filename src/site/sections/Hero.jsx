@@ -6,8 +6,8 @@ import { isValidDiscordUserId } from "../../presence/discordPresence.js";
 import { useLang } from "../context/LangContext.jsx";
 import { useDiscordPresence, useIstanbulClock } from "../hooks/useDiscordPresence.js";
 import { WRAP } from "../lib/browser.js";
-import { isDesktopViewport, prefersReducedMotion } from "../lib/mediaPreferences.js";
-import { MagneticButton } from "../components/UiPrimitives.jsx";
+import { isCoarsePointer, isDesktopViewport, prefersReducedMotion } from "../lib/mediaPreferences.js";
+import { MagneticButton, Meteors } from "../components/UiPrimitives.jsx";
 
 const IDLE_MARQUEE_TEXT = "C 0 D 3 · C 0 D 3 · C 0 D 3 · C 0 D 3 ·\u00A0";
 
@@ -141,6 +141,93 @@ export function DiscordProfileCard({ config = DISCORD_PRESENCE }) {
         </div>
       </div>
     </aside>
+  );
+}
+
+export function HeroBackdrop() {
+  const wrapRef = useRef(null);
+  const lanternRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || isCoarsePointer() || prefersReducedMotion()) {
+      return undefined;
+    }
+    const wrap = wrapRef.current;
+    const lantern = lanternRef.current;
+    if (!wrap || !lantern) return undefined;
+
+    let frame = 0;
+    let active = false;
+    let initialized = false;
+    let tx = 0;
+    let ty = 0;
+    let cx = 0;
+    let cy = 0;
+
+    const render = () => {
+      frame = 0;
+      cx += (tx - cx) * 0.14;
+      cy += (ty - cy) * 0.14;
+      lantern.style.setProperty("--hx", `${cx.toFixed(1)}px`);
+      lantern.style.setProperty("--hy", `${cy.toFixed(1)}px`);
+      lantern.style.setProperty("--ho", active ? "1" : "0");
+      if (active && Math.hypot(tx - cx, ty - cy) >= 0.4) {
+        frame = window.requestAnimationFrame(render);
+      }
+    };
+
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(render);
+    };
+
+    const onMove = (e) => {
+      if (isCoarsePointer() || prefersReducedMotion()) return;
+      const rect = wrap.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const inside = x >= -60 && x <= rect.width + 60 && y >= -60 && y <= rect.height + 60;
+      if (!inside) {
+        if (active) {
+          active = false;
+          lantern.style.setProperty("--ho", "0");
+        }
+        return;
+      }
+      tx = x;
+      ty = y;
+      if (!initialized) {
+        cx = x;
+        cy = y;
+        initialized = true;
+      }
+      active = true;
+      schedule();
+    };
+
+    const onLeave = () => {
+      active = false;
+      lantern.style.setProperty("--ho", "0");
+    };
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("pointerleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerleave", onLeave);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return (
+    <div
+      ref={wrapRef}
+      aria-hidden
+      className="pointer-events-none absolute inset-x-0 top-0 h-screen min-h-[640px] overflow-hidden -z-10"
+    >
+      <div className="hero-grid absolute inset-0 opacity-75" />
+      <div ref={lanternRef} data-hero-lantern="" className="hero-grid-lantern absolute inset-0" />
+      <Meteors />
+    </div>
   );
 }
 

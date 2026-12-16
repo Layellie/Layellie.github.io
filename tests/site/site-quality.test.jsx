@@ -364,4 +364,32 @@ describe("interactive project visuals and view transitions", () => {
       globalThis.IntersectionObserver = OrigIO;
     }
   });
+
+  it("renders section header draw lines, hero lantern, contact parallax lines, and dual-layer project parallax", async () => {
+    const { container } = render(<App />);
+
+    expect(container.querySelectorAll(".section-header-line").length).toBeGreaterThanOrEqual(4);
+    expect(container.querySelector(".contact-line-left")).toBeTruthy();
+    expect(container.querySelector(".contact-line-right")).toBeTruthy();
+
+    const projectArticles = container.querySelectorAll("#projeler article[data-project-id]");
+    expect(projectArticles.length).toBeGreaterThanOrEqual(3);
+    expect(projectArticles[0].querySelector(".project-layer-visual")?.style.getPropertyValue("--plx")).toBe("-52px");
+    expect(projectArticles[1].querySelector(".project-layer-visual")?.style.getPropertyValue("--plx")).toBe("52px");
+    expect(projectArticles[0].querySelector(".project-layer-copy")?.style.getPropertyValue("--plx")).toBe("-32px");
+
+    const lantern = container.querySelector("[data-hero-lantern]");
+    expect(lantern).toBeTruthy();
+    const wrap = lantern.parentElement;
+    wrap.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1200, height: 800, right: 1200, bottom: 800 });
+
+    fireEvent.pointerMove(window, { clientX: 300, clientY: 220 });
+    await waitFor(() => {
+      expect(lantern.style.getPropertyValue("--ho")).toBe("1");
+      expect(lantern.style.getPropertyValue("--hx")).toBe("300.0px");
+    });
+
+    fireEvent.pointerLeave(document);
+    expect(lantern.style.getPropertyValue("--ho")).toBe("0");
+  });
 });

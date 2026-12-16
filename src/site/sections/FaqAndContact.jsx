@@ -97,10 +97,10 @@ export function Contact() {
           }}
           className="group mt-10 block"
         >
-          <span className="block font-display text-[clamp(3rem,13vw,11.5rem)] font-semibold leading-[0.82] tracking-[-0.03em]">
+          <span className="contact-line-left block font-display text-[clamp(3rem,13vw,11.5rem)] font-semibold leading-[0.82] tracking-[-0.03em]">
             {c.big[0]}
           </span>
-          <span className="mt-1 flex items-end gap-4 font-display text-[clamp(3rem,13vw,11.5rem)] font-semibold leading-[0.82] tracking-[-0.03em]">
+          <span className="contact-line-right mt-1 flex items-end gap-4 font-display text-[clamp(3rem,13vw,11.5rem)] font-semibold leading-[0.82] tracking-[-0.03em]">
             <span className="transition-colors duration-300 group-hover:text-accent">
               {c.big[1]}
             </span>

@@ -81,7 +81,18 @@ export function ObfuscatedEmail({ email, className = "" }) {
   );
 }
 
-export function Reveal({ children, className = "", delay = 0, y = 28, x = 0, once = false }) {
+export function Reveal({
+  children,
+  className = "",
+  delay = 0,
+  duration,
+  ease,
+  y = 28,
+  x = 0,
+  once = false,
+  rootMargin = "-80px",
+  threshold = 0,
+}) {
   const ref = useRef(null);
   const [inView, setInView] = useState(() => typeof IntersectionObserver === "undefined");
 
@@ -100,11 +111,11 @@ export function Reveal({ children, className = "", delay = 0, y = 28, x = 0, onc
           setInView(false);
         }
       },
-      { rootMargin: "-80px" },
+      { rootMargin, threshold },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [once]);
+  }, [once, rootMargin, threshold]);
 
   return (
     <div
@@ -114,6 +125,8 @@ export function Reveal({ children, className = "", delay = 0, y = 28, x = 0, onc
         "--rx": `${x}px`,
         "--ry": `${y}px`,
         "--rdelay": `${delay}s`,
+        ...(duration !== undefined ? { "--rdur": `${duration}s` } : null),
+        ...(ease ? { "--rease": ease } : null),
       }}
     >
       {children}
@@ -121,10 +134,35 @@ export function Reveal({ children, className = "", delay = 0, y = 28, x = 0, onc
   );
 }
 
-export function ScrambleText({ text, className = "" }) {
+export function ScrambleText({ text, className = "", triggerOnView = false }) {
   const { displayText, trigger } = useScrambleText(text);
+  const spanRef = useRef(null);
+  const wasInViewRef = useRef(false);
+
+  useEffect(() => {
+    if (!triggerOnView || typeof IntersectionObserver === "undefined") return undefined;
+    const el = spanRef.current;
+    if (!el) return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          if (!wasInViewRef.current) {
+            wasInViewRef.current = true;
+            trigger();
+          }
+        } else {
+          wasInViewRef.current = false;
+        }
+      },
+      { rootMargin: "-60px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [triggerOnView, trigger]);
+
   return (
     <span
+      ref={spanRef}
       onMouseEnter={trigger}
       onPointerEnter={trigger}
       className={`scramble-lock cursor-default select-none ${className}`}
@@ -201,11 +239,11 @@ export function MagneticButton({ children, className = "", href, onClick, ...res
 
 export function SectionHeader({ index, title, kicker }) {
   return (
-    <div className="flex items-end justify-between gap-6 border-b border-line pb-6">
+    <div className="relative flex items-end justify-between gap-6 pb-6">
       <div className="flex items-baseline gap-4">
         <span className="font-mono text-sm text-accent">({index})</span>
         <h2 className="font-display text-[clamp(2rem,5.5vw,3.75rem)] font-semibold leading-none tracking-tight">
-          <ScrambleText text={title} />
+          <ScrambleText text={title} triggerOnView />
         </h2>
       </div>
       {kicker && (
@@ -213,6 +251,7 @@ export function SectionHeader({ index, title, kicker }) {
           {kicker}
         </span>
       )}
+      <span aria-hidden="true" className="section-header-line" />
     </div>
   );
 }

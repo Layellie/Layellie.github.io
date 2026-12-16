@@ -179,6 +179,25 @@ p {
   -webkit-mask-image: radial-gradient(ellipse 76% 62% at 50% 34%, #000 16%, transparent 78%);
 }
 
+/* Hero nokta ızgarası üzerinde fareyi yumuşak takip eden lime fener ışığı */
+.hero-grid-lantern {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-grid-lantern {
+    background-image:
+      radial-gradient(circle, rgba(214, 255, 63, 0.62) 1.25px, transparent 1.25px),
+      radial-gradient(240px circle at var(--hx, 50%) var(--hy, 35%), rgba(214, 255, 63, 0.065), transparent 72%);
+    background-size: 28px 28px, 100% 100%;
+    mask-image: radial-gradient(240px circle at var(--hx, 50%) var(--hy, 35%), #000 0%, rgba(0, 0, 0, 0.45) 45%, transparent 78%);
+    -webkit-mask-image: radial-gradient(240px circle at var(--hx, 50%) var(--hy, 35%), #000 0%, rgba(0, 0, 0, 0.45) 45%, transparent 78%);
+    opacity: var(--ho, 0);
+    transition: opacity 0.45s ease;
+  }
+}
+
 ::selection {
   background: var(--color-accent);
   color: #0a0a0a;
@@ -329,11 +348,55 @@ p {
   opacity: 0;
   transform: translate3d(var(--rx, 0px), var(--ry, 28px), 0);
   transition:
-    opacity 1.4s cubic-bezier(0.16, 1, 0.3, 1) var(--rdelay, 0s),
-    transform 1.4s cubic-bezier(0.16, 1, 0.3, 1) var(--rdelay, 0s);
+    opacity var(--rdur, 1.4s) var(--rease, cubic-bezier(0.16, 1, 0.3, 1)) var(--rdelay, 0s),
+    transform var(--rdur, 1.4s) var(--rease, cubic-bezier(0.16, 1, 0.3, 1)) var(--rdelay, 0s);
 }
 
 .reveal.is-inview {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Bölüm başlığı alt çizgisi: görünür olunca soldan sağa lazer gibi çizilir */
+.section-header-line {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(214, 255, 63, 0.45) 0%,
+    var(--color-line) 22%,
+    var(--color-line) 100%
+  );
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 1.15s cubic-bezier(0.22, 0.88, 0.28, 1) 0.1s;
+  pointer-events: none;
+}
+
+.reveal.is-inview .section-header-line {
+  transform: scaleX(1);
+}
+
+/* Flagship proje kartı içi çift katmanlı derinlik kayışı */
+.project-layer {
+  opacity: 0.35;
+  transform: translate3d(var(--plx, 0px), 0, 0);
+  transition:
+    opacity 1.55s cubic-bezier(0.22, 0.88, 0.28, 1) var(--pldelay, 0s),
+    transform 1.7s cubic-bezier(0.22, 0.88, 0.28, 1) var(--pldelay, 0s);
+}
+
+.project-layer-visual {
+  --pldelay: 0.08s;
+}
+
+.project-layer-copy {
+  --pldelay: 0.2s;
+}
+
+.reveal.is-inview .project-layer {
   opacity: 1;
   transform: translate3d(0, 0, 0);
 }
@@ -384,8 +447,20 @@ p {
     animation: none;
   }
 
-  .meteor {
+  .meteor,
+  .hero-grid-lantern {
     display: none;
+  }
+
+  .section-header-line {
+    transform: scaleX(1);
+    transition: none;
+  }
+
+  .project-layer {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 
   .hero-rise,
@@ -602,10 +677,10 @@ p {
 .tl-item {
   position: relative;
   opacity: 0;
-  transform: translate3d(0, 28px, 0);
+  transform: translate3d(0, 36px, 0);
   transition:
-    opacity 1.15s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 1.15s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 1.6s cubic-bezier(0.22, 0.88, 0.28, 1),
+    transform 1.6s cubic-bezier(0.22, 0.88, 0.28, 1),
     border-color 0.35s ease,
     background-color 0.35s ease,
     box-shadow 0.35s ease;
@@ -619,7 +694,7 @@ p {
 .tl-item.is-inview:hover {
   transform: translate3d(0, -4px, 0);
   transition:
-    opacity 1.15s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 1.6s cubic-bezier(0.22, 0.88, 0.28, 1),
     transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
     border-color 0.35s ease,
     background-color 0.35s ease,
@@ -650,6 +725,16 @@ p {
   height: 1px;
   background: var(--color-line);
   transition: background-color 0.3s ease;
+}
+
+.tl-item.is-inview::before {
+  background: rgba(214, 255, 63, 0.22);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 4px var(--color-canvas), 0 0 12px rgba(214, 255, 63, 0.42);
+}
+
+.tl-item.is-inview::after {
+  background: rgba(214, 255, 63, 0.38);
 }
 
 .tl-item:hover::before {
@@ -690,7 +775,7 @@ p {
   .tl-left {
     margin-right: auto;
     text-align: right;
-    transform: translate3d(-84px, 0, 0);
+    transform: translate3d(-130px, 0, 0);
   }
 
   .tl-left::before {
@@ -707,7 +792,7 @@ p {
   .tl-right {
     margin-left: auto;
     text-align: left;
-    transform: translate3d(84px, 0, 0);
+    transform: translate3d(130px, 0, 0);
   }
 
   .tl-right::before {
@@ -902,6 +987,57 @@ details.faq-item:not([open])::details-content {
     .scroll-progress-bar {
       animation: scroll-progress-grow auto linear;
       animation-timeline: scroll(root block);
+    }
+  }
+
+  /* İletişim dev başlıkta ters yönlü kaydırma paralaksı (sıfır JS, çift yönlü) */
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    :root {
+      --contact-shift: 34px;
+    }
+
+    @media (min-width: 768px) {
+      :root {
+        --contact-shift: 88px;
+      }
+    }
+
+    @keyframes contact-slide-left {
+      from {
+        transform: translate3d(calc(var(--contact-shift) * -1), 0, 0);
+        opacity: 0.35;
+      }
+
+      to {
+        transform: translate3d(0, 0, 0);
+        opacity: 1;
+      }
+    }
+
+    @keyframes contact-slide-right {
+      from {
+        transform: translate3d(var(--contact-shift), 0, 0);
+        opacity: 0.35;
+      }
+
+      to {
+        transform: translate3d(0, 0, 0);
+        opacity: 1;
+      }
+    }
+
+    .contact-line-left {
+      animation: contact-slide-left auto linear both;
+      animation-timeline: view(block);
+      animation-range: entry 0% cover 42%;
+      will-change: transform, opacity;
+    }
+
+    .contact-line-right {
+      animation: contact-slide-right auto linear both;
+      animation-timeline: view(block);
+      animation-range: entry 0% cover 42%;
+      will-change: transform, opacity;
     }
   }
 }

@@ -293,7 +293,16 @@ export function Skills() {
         {s.focus.map((f, i) => {
           const interactive = Boolean(relationMap[f.title]);
           return (
-            <Reveal key={f.title} delay={i * 0.06} y={0} x={i % 2 === 0 ? -80 : 80}>
+            <Reveal
+              key={f.title}
+              delay={i * 0.09}
+              duration={1.65}
+              ease="cubic-bezier(0.22, 0.88, 0.28, 1)"
+              y={0}
+              x={i % 2 === 0 ? -120 : 120}
+              rootMargin="-40px"
+              threshold={0.12}
+            >
               <TiltCard maxTilt={5} className="h-full rounded-2xl">
                 <FeatureCard
                   item={f}
@@ -308,26 +317,46 @@ export function Skills() {
       </div>
 
       <SpotlightGroup className="mt-5 grid grid-cols-2 gap-5 lg:grid-cols-4">
-        {s.languages.map((l, i) => {
-          const interactive = Boolean(relationMap[l.name]);
-          return (
-            <Reveal
-              key={l.name}
-              delay={i * 0.05}
-              y={0}
-              x={i % 2 === 0 ? -64 : 64}
-              className={skillWidthClass(l.width)}
-            >
-              <SkillTile
-                item={l}
-                certifiedLabel={certifiedLabel}
-                interactive={interactive}
-                active={selectedSkillName === l.name}
-                onSelect={() => toggleSkill(l.name)}
-              />
-            </Reveal>
-          );
-        })}
+        {(() => {
+          let cursorCol = 0;
+          return s.languages.map((l) => {
+            const span = l.width === "wide" ? 2 : 1;
+            if (cursorCol + span > 4) cursorCol = 0;
+            const colStart = cursorCol;
+            cursorCol = (cursorCol + span) % 4;
+            const isLeftSide = colStart < 2;
+            const slideX = isLeftSide
+              ? colStart === 0
+                ? -120
+                : -84
+              : colStart + span >= 4
+                ? 120
+                : 84;
+            const waveDelay = colStart * 0.055;
+            const interactive = Boolean(relationMap[l.name]);
+            return (
+              <Reveal
+                key={l.name}
+                delay={waveDelay}
+                duration={1.6}
+                ease="cubic-bezier(0.22, 0.88, 0.28, 1)"
+                y={0}
+                x={slideX}
+                rootMargin="-40px"
+                threshold={0.1}
+                className={skillWidthClass(l.width)}
+              >
+                <SkillTile
+                  item={l}
+                  certifiedLabel={certifiedLabel}
+                  interactive={interactive}
+                  active={selectedSkillName === l.name}
+                  onSelect={() => toggleSkill(l.name)}
+                />
+              </Reveal>
+            );
+          });
+        })()}
       </SpotlightGroup>
 
       <Reveal delay={0.1}>

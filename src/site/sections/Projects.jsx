@@ -497,13 +497,23 @@ function ProjectCard({
     [project.status, latestTag],
   );
   return (
-    <Reveal y={0} x={reverse ? 90 : -90}>
+    <Reveal
+      y={0}
+      x={reverse ? 180 : -180}
+      duration={1.85}
+      ease="cubic-bezier(0.22, 0.88, 0.28, 1)"
+      rootMargin="-40px"
+      threshold={0.12}
+    >
       <TiltCard maxTilt={3} className="rounded-3xl">
         <article
           data-project-id={project.id}
-          className="group grid grid-cols-1 items-center gap-8 rounded-3xl border border-line bg-surface/30 p-6 transition-colors duration-500 hover:border-[#33333a] md:p-8 lg:grid-cols-12 lg:gap-12 lg:p-10"
+          className="group grid grid-cols-1 items-center gap-8 overflow-hidden rounded-3xl border border-line bg-surface/30 p-6 transition-colors duration-500 hover:border-[#33333a] md:p-8 lg:grid-cols-12 lg:gap-12 lg:p-10"
         >
-          <div className={`lg:col-span-6 ${reverse ? "lg:order-2" : ""}`}>
+          <div
+            style={{ "--plx": `${reverse ? 52 : -52}px` }}
+            className={`project-layer project-layer-visual lg:col-span-6 ${reverse ? "lg:order-2" : ""}`}
+          >
             <DeferredProjectVisual
               reference={project.visual}
               presets={portfolioFiles.visuals.presets}
@@ -512,7 +522,10 @@ function ProjectCard({
             />
           </div>
 
-          <div className={`lg:col-span-6 ${reverse ? "lg:order-1" : ""}`}>
+          <div
+            style={{ "--plx": `${reverse ? 32 : -32}px` }}
+            className={`project-layer project-layer-copy lg:col-span-6 ${reverse ? "lg:order-1" : ""}`}
+          >
             <div className="flex items-start justify-between gap-3 text-xs text-faint">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="font-mono text-accent">({num})</span>
