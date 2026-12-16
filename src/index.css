@@ -37,17 +37,89 @@
 @import "tailwindcss";
 
 /* Self-hosted fontlar (Fontshare, ITF Free Font License) */
-@font-face { font-family: "General Sans Fallback"; src: local("Segoe UI"), local("Roboto"), local("Noto Sans"), local("Liberation Sans"), local("DejaVu Sans"), local("Arimo"), local("Helvetica Neue"), local("Arial"); size-adjust: 101.5%; ascent-override: 96%; descent-override: 24%; line-gap-override: 0%; }
-@font-face { font-family: "Clash Display Fallback"; src: local("Segoe UI"), local("Roboto"), local("Noto Sans"), local("Liberation Sans"), local("DejaVu Sans"), local("Arimo"), local("Helvetica Neue"), local("Arial"); size-adjust: 111.5%; ascent-override: 84%; descent-override: 20%; line-gap-override: 0%; }
-@font-face { font-family: "General Sans"; src: url("/fonts/generalsans-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "General Sans"; src: url("/fonts/generalsans-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: "General Sans"; src: url("/fonts/generalsans-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: "Clash Display"; src: url("/fonts/clashdisplay-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "Clash Display"; src: url("/fonts/clashdisplay-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: "Clash Display"; src: url("/fonts/clashdisplay-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face {
+  font-family: "General Sans Fallback";
+  src: local("Segoe UI"), local("Roboto"), local("Noto Sans"), local("Liberation Sans"), local("DejaVu Sans"), local("Arimo"), local("Helvetica Neue"), local("Arial");
+  size-adjust: 101.5%;
+  ascent-override: 96%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Clash Display Fallback";
+  src: local("Segoe UI"), local("Roboto"), local("Noto Sans"), local("Liberation Sans"), local("DejaVu Sans"), local("Arimo"), local("Helvetica Neue"), local("Arial");
+  size-adjust: 111.5%;
+  ascent-override: 84%;
+  descent-override: 20%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "General Sans";
+  src: url("/fonts/generalsans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "General Sans";
+  src: url("/fonts/generalsans-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "General Sans";
+  src: url("/fonts/generalsans-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Clash Display";
+  src: url("/fonts/clashdisplay-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Clash Display";
+  src: url("/fonts/clashdisplay-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Clash Display";
+  src: url("/fonts/clashdisplay-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* Anton (SIL OFL) — marka yazısı ve kayan şerit için Türkçe + ASCII subset self-hosted woff2 */
-@font-face { font-family: "Anton Fallback"; src: local("Impact"), local("Arial Narrow"), local("Segoe UI"), local("Roboto"), local("Arial"); size-adjust: 88%; ascent-override: 108%; descent-override: 28%; line-gap-override: 0%; }
-@font-face { font-family: "Anton"; src: url("/fonts/anton.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face {
+  font-family: "Anton Fallback";
+  src: local("Impact"), local("Arial Narrow"), local("Segoe UI"), local("Roboto"), local("Arial");
+  size-adjust: 88%;
+  ascent-override: 108%;
+  descent-override: 28%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Anton";
+  src: url("/fonts/anton.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
 /* ------------------------------------------------------------------ */
 /*  Tasarım token'ları — Tailwind v4 @theme                            */
@@ -87,6 +159,40 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Katmanlı kart yüzeyi: ince 1px üst ışık çizgisi + kontrollü derinlik */
+.surface-card {
+  background-image: linear-gradient(180deg,
+      rgba(255, 255, 255, 0.032) 0%,
+      rgba(255, 255, 255, 0) 44%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 20px 44px -32px rgba(0, 0, 0, 0.88);
+}
+
+.surface-card:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(214, 255, 63, 0.16),
+    0 24px 52px -30px rgba(0, 0, 0, 0.92);
+}
+
+/* Hero mühendislik nokta ızgarası (radyal maske ile kenarlara erir) */
+.hero-grid {
+  background-image: radial-gradient(circle, rgba(243, 241, 236, 0.15) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 76% 62% at 50% 34%, #000 16%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 76% 62% at 50% 34%, #000 16%, transparent 78%);
 }
 
 ::selection {
@@ -129,18 +235,16 @@ body {
   animation: marquee 60s linear infinite;
 }
 
-/* Meteor / yıldız kayması — sayfanın en arkasında süzülen saf beyaz çizgiler */
+/* Meteor / yıldız kayması — sayfanın en arkasında süzülen zarif atmosfer çizgileri */
 .meteor {
   position: absolute;
-  width: 1.5px;
+  width: 1px;
   border-radius: 9999px;
-  background: linear-gradient(
-    to top,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(255, 255, 255, 0.45) 24%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.45);
+  background: linear-gradient(to top,
+      rgba(243, 241, 236, 0.72) 0%,
+      rgba(214, 255, 63, 0.28) 26%,
+      rgba(255, 255, 255, 0) 100%);
+  box-shadow: 0 0 5px rgba(255, 255, 255, 0.22);
   opacity: 0;
   transform: translate3d(0, 0, 0) rotate(20deg);
   animation-name: meteor-fall;
@@ -155,12 +259,12 @@ body {
     opacity: 0;
   }
 
-  8% {
-    opacity: 0.75;
+  10% {
+    opacity: 0.45;
   }
 
   85% {
-    opacity: 0.75;
+    opacity: 0.45;
   }
 
   100% {
@@ -203,6 +307,7 @@ body {
 }
 
 @keyframes hero-dot {
+
   0%,
   100% {
     opacity: 1;
@@ -233,18 +338,18 @@ body {
   animation: hero-dot 2.6s ease-in-out calc(1.55s + var(--hero-offset, 0s)) infinite;
 }
 
-/* Bölüm ve kart giriş animasyonları (IntersectionObserver ile tetiklenir, framer-motion gerektirmez) */
+/* Bölüm ve kart giriş animasyonları (keskin, tek seferlik, düşük mesafeli GPU geçişi) */
 .reveal {
   opacity: 0;
-  transform: translate3d(var(--rx, 0px), var(--ry, 28px), 0);
+  transform: translate3d(var(--rx, 0px), var(--ry, 20px), 0) scale(0.988);
   transition:
-    opacity 1.4s cubic-bezier(0.16, 1, 0.3, 1) var(--rdelay, 0s),
-    transform 1.4s cubic-bezier(0.16, 1, 0.3, 1) var(--rdelay, 0s);
+    opacity 0.58s cubic-bezier(0.16, 1, 0.3, 1) var(--rdelay, 0s),
+    transform 0.58s cubic-bezier(0.16, 1, 0.3, 1) var(--rdelay, 0s);
 }
 
 .reveal.is-inview {
   opacity: 1;
-  transform: translate3d(0, 0, 0);
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 /* Mobil menü ve komut paleti açılış geçişleri */
@@ -313,6 +418,7 @@ body {
     transition: none;
   }
 }
+
 /* ================================================================== */
 /*  3D Tilt, Manyetik Butonlar & Border Beam (Hafif ve 60fps)          */
 /* ================================================================== */
@@ -331,11 +437,9 @@ body {
     inset: 0;
     border-radius: inherit;
     opacity: var(--glare-opacity, 0);
-    background: radial-gradient(
-      circle 420px at var(--glare-x, 50%) var(--glare-y, 50%),
-      rgba(214, 255, 63, 0.14),
-      transparent 75%
-    );
+    background: radial-gradient(circle 420px at var(--glare-x, 50%) var(--glare-y, 50%),
+        rgba(214, 255, 63, 0.14),
+        transparent 75%);
     transition: opacity 0.35s ease;
     z-index: 1;
   }
@@ -343,6 +447,75 @@ body {
   .magnetic-item {
     transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
     will-change: transform;
+  }
+}
+
+/* Cursor Specular Spotlight (Linear / Raycast tarzı 1px kenar + yumuşak yüzey ışığı) */
+.spotlight-card {
+  position: relative;
+  isolation: isolate;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .spotlight-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: radial-gradient(
+      240px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      rgba(214, 255, 63, 0.9),
+      rgba(243, 241, 236, 0.28) 44%,
+      transparent 72%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: var(--spot-opacity, 0);
+    transition: opacity 0.28s ease;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  .spotlight-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      360px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      rgba(214, 255, 63, 0.085),
+      rgba(243, 241, 236, 0.025) 42%,
+      transparent 72%
+    );
+    opacity: var(--spot-opacity, 0);
+    transition: opacity 0.32s ease;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .spotlight-card--compact::before {
+    background: radial-gradient(
+      175px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      rgba(214, 255, 63, 0.85),
+      rgba(243, 241, 236, 0.24) 44%,
+      transparent 74%
+    );
+  }
+
+  .spotlight-card--compact::after {
+    background: radial-gradient(
+      240px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      rgba(214, 255, 63, 0.08),
+      rgba(243, 241, 236, 0.02) 44%,
+      transparent 74%
+    );
   }
 }
 
@@ -364,14 +537,12 @@ body {
     left: -50%;
     width: 200%;
     height: 200%;
-    background: conic-gradient(
-      from 0deg at 50% 50%,
-      transparent 0deg,
-      transparent 280deg,
-      rgba(214, 255, 63, 0.85) 330deg,
-      rgba(255, 255, 255, 0.95) 345deg,
-      transparent 360deg
-    );
+    background: conic-gradient(from 0deg at 50% 50%,
+        transparent 0deg,
+        transparent 280deg,
+        rgba(214, 255, 63, 0.85) 330deg,
+        rgba(255, 255, 255, 0.95) 345deg,
+        transparent 360deg);
     opacity: 0;
     transition: opacity 0.4s ease;
     animation: beam-spin 3.5s linear infinite;
@@ -404,41 +575,77 @@ body {
   top: 0.5rem;
   bottom: 0.5rem;
   width: 2px;
-  background: linear-gradient(
-    to bottom,
-    rgba(35, 35, 40, 0.25) 0%,
-    var(--color-line) 12%,
-    var(--color-line) 76%,
-    rgba(214, 255, 63, 0.85) 100%
-  );
+  background: linear-gradient(to bottom,
+      rgba(35, 35, 40, 0.25) 0%,
+      var(--color-line) 14%,
+      var(--color-line) 86%,
+      rgba(35, 35, 40, 0.35) 100%);
   border-radius: 999px;
+}
+
+/* Scroll-driven lime ilerleme hattı (desteklemeyen tarayıcıda gizli kalır) */
+.timeline-track::after {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(to bottom,
+      rgba(214, 255, 63, 0.25) 0%,
+      var(--color-accent) 100%);
+  box-shadow: 0 0 12px rgba(214, 255, 63, 0.35);
+  transform-origin: top center;
+  transform: scaleY(0);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes timeline-rail-fill {
+      from {
+        transform: scaleY(0);
+      }
+
+      to {
+        transform: scaleY(1);
+      }
+    }
+
+    .timeline-track::after {
+      animation: timeline-rail-fill auto linear both;
+      animation-timeline: view(block);
+      animation-range: entry 20% exit 72%;
+    }
+  }
 }
 
 .tl-item {
   position: relative;
   opacity: 0;
-  transform: translate3d(0, 28px, 0);
+  transform: translate3d(0, 20px, 0) scale(0.988);
   transition:
-    opacity 1.15s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 1.15s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.35s ease,
-    background-color 0.35s ease,
-    box-shadow 0.35s ease;
+    opacity 0.58s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.58s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.3s ease,
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
 .tl-item.is-inview {
   opacity: 1;
-  transform: translate3d(0, 0, 0);
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 .tl-item.is-inview:hover {
-  transform: translate3d(0, -4px, 0);
+  transform: translate3d(0, -3px, 0) scale(1);
   transition:
-    opacity 1.15s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.35s ease,
-    background-color 0.35s ease,
-    box-shadow 0.35s ease;
+    opacity 0.58s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.3s ease,
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
 .tl-item::before {
@@ -492,9 +699,10 @@ body {
     padding-left: 0;
   }
 
-  .timeline-track::before {
+  .timeline-track::before,
+  .timeline-track::after {
     left: 50%;
-    transform: translateX(-50%);
+    margin-left: -1px;
   }
 
   .tl-item {
@@ -504,7 +712,7 @@ body {
   .tl-left {
     margin-right: auto;
     text-align: right;
-    transform: translate3d(-84px, 0, 0);
+    transform: translate3d(-26px, 0, 0) scale(0.988);
   }
 
   .tl-left::before {
@@ -521,7 +729,7 @@ body {
   .tl-right {
     margin-left: auto;
     text-align: left;
-    transform: translate3d(84px, 0, 0);
+    transform: translate3d(26px, 0, 0) scale(0.988);
   }
 
   .tl-right::before {
@@ -535,16 +743,17 @@ body {
 
   .tl-left.is-inview,
   .tl-right.is-inview {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 
   .tl-left.is-inview:hover,
   .tl-right.is-inview:hover {
-    transform: translate3d(0, -4px, 0);
+    transform: translate3d(0, -3px, 0) scale(1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .tl-item,
   .tl-left,
   .tl-right {
@@ -555,6 +764,7 @@ body {
 }
 
 @keyframes crosslink-pulse {
+
   0%,
   100% {
     box-shadow: 0 0 0 0 rgba(214, 255, 63, 0);
@@ -585,17 +795,28 @@ body {
     color: #111114 !important;
   }
 
-  body.summary-open #root > *:not([data-summary-modal]) {
+  body.summary-open #root>*:not([data-summary-modal]) {
     display: none !important;
   }
 
   body.summary-open [data-summary-modal] {
     position: static !important;
     inset: auto !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
     padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
     background: #ffffff !important;
-    backdrop-filter: none !important;
+    color: #111114 !important;
+    box-shadow: none !important;
     overflow: visible !important;
+  }
+
+  body.summary-open [data-summary-modal]::backdrop {
+    display: none !important;
   }
 
   body.summary-open [data-summary-card] {
@@ -667,4 +888,184 @@ body {
 .faq-item[open] .faq-plus {
   transform: rotate(45deg);
   color: var(--color-accent);
+}
+
+/* SSS <details> akıcı yükseklik geçişi (progressive enhancement: ::details-content + interpolate-size) */
+details.faq-item::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+details.faq-item:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  details.faq-item::details-content {
+    transition-property: block-size, content-visibility, display;
+    transition-duration: 0.3s;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    transition-behavior: allow-discrete;
+  }
+
+  /* Scroll-driven üst ilerleme çubuğu (modern tarayıcılarda sıfır JS, compositor thread) */
+  @supports (animation-timeline: scroll()) {
+    @keyframes scroll-progress-grow {
+      from {
+        transform: scaleX(0);
+      }
+
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    .scroll-progress-bar {
+      animation: scroll-progress-grow auto linear;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
+/* View Transitions (dil değişimi & sertifika kategori filtresi) */
+::view-transition-group(*) {
+  animation-duration: 0.28s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Hareketi azalt tercihi: interaktif kart ve border-beam efektlerini de kapat */
+@media (prefers-reduced-motion: reduce) {
+
+  .tilt-card,
+  .magnetic-item {
+    transform: none !important;
+    transition: none !important;
+    will-change: auto;
+  }
+
+  .tilt-card::after,
+  .spotlight-card::before,
+  .spotlight-card::after {
+    opacity: 0 !important;
+    transition: none !important;
+  }
+
+  .border-beam-box::before {
+    animation: none;
+    opacity: 0 !important;
+  }
+}
+
+/* Klavye kullanıcıları için ana içeriğe atlama bağlantısı */
+.skip-link:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus-visible {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 120;
+  border-radius: 9999px;
+  border: 1px solid var(--color-accent);
+  background: var(--color-canvas);
+  color: var(--color-accent);
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Yerel <dialog> modal scroll kilidi (body overflow yerine overscroll-behavior) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.site-dialog {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-dialog {
+    transform: translate3d(0, -10px, 0) scale(0.98);
+  }
+}
+
+.site-dialog[open] {
+  opacity: 1;
+}
+
+@starting-style {
+  .site-dialog[open] {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-dialog[open] {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  @starting-style {
+    .site-dialog[open] {
+      transform: translate3d(0, -10px, 0) scale(0.98);
+    }
+  }
+}
+
+.site-dialog::backdrop {
+  background: rgba(8, 8, 10, 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+.site-dialog[open]::backdrop {
+  background: rgba(8, 8, 10, 0.76);
+  backdrop-filter: blur(6px);
+}
+
+@starting-style {
+  .site-dialog[open]::backdrop {
+    background: rgba(8, 8, 10, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .site-dialog,
+  .site-dialog::backdrop {
+    transition-duration: 0.1s;
+  }
 }

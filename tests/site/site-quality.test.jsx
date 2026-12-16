@@ -1,0 +1,331 @@
+// @vitest-environment jsdom
+import { access } from "node:fs/promises";
+import path from "node:path";
+import { StrictMode, useRef } from "react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import App from "../../src/App.jsx";
+import LegacyProjectVisual from "../../src/components/LegacyProjectVisuals.jsx";
+import { portfolioFiles } from "../../src/content/loadContent.js";
+import { buildContentView } from "../../src/content/contentView.js";
+import { renderNoScriptSummary } from "../../build/prerender-shell.js";
+import { runViewTransition } from "../../src/site/lib/viewTransition.js";
+import { useModalDialog } from "../../src/site/hooks/useModalDialog.js";
+
+let reducedMotionMatches = false;
+
+beforeAll(() => {
+  window.matchMedia = (query) => ({
+    get matches() {
+      return query === "(prefers-reduced-motion: reduce)" ? reducedMotionMatches : false;
+    },
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  });
+
+  if (typeof globalThis.IntersectionObserver === "undefined") {
+    globalThis.IntersectionObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+});
+
+afterEach(() => {
+  reducedMotionMatches = false;
+  cleanup();
+  window.localStorage?.clear?.();
+  window.history.replaceState(null, "", "/");
+});
+
+describe("portfolio content hygiene", () => {
+  it("keeps about.facts balanced (even count) and aligned across locales", () => {
+    const trFacts = portfolioFiles.site.tr.about.facts;
+    const enFacts = portfolioFiles.site.en.about.facts;
+    expect(trFacts.length).toBe(enFacts.length);
+    expect(trFacts.length % 2).toBe(0);
+  });
+
+  it("avoids duplicate skill names across cards and additional groups and includes core web stack", () => {
+    const cardNamesTr = portfolioFiles.skills.skillCards.map((item) =>
+      item.tr.name.trim().toLocaleLowerCase("tr-TR"),
+    );
+    const extraNamesTr = portfolioFiles.skills.additionalGroups.flatMap((group) =>
+      group.items.map((item) => item.tr.name.trim().toLocaleLowerCase("tr-TR")),
+    );
+    const allTr = [...cardNamesTr, ...extraNamesTr];
+    expect(new Set(allTr).size).toBe(allTr.length);
+
+    const names = portfolioFiles.skills.skillCards.map((item) => item.tr.name);
+    expect(names).toEqual(
+      expect.arrayContaining(["React", "Tailwind CSS", "Cloudflare Workers", "Docker"]),
+    );
+  });
+
+  it("links every certificate to an existing skill ID and an existing public PDF file", async () => {
+    const skillIds = new Set([
+      ...portfolioFiles.skills.skillCards.map((item) => item.id),
+      ...portfolioFiles.skills.additionalGroups.flatMap((group) =>
+        group.items.map((item) => item.id),
+      ),
+    ]);
+
+    for (const cert of portfolioFiles.certificates.items) {
+      expect(cert.shared.relatedSkillId).toBeTruthy();
+      expect(skillIds.has(cert.shared.relatedSkillId)).toBe(true);
+      const diskPath = path.join(process.cwd(), "public", cert.shared.file.replace(/^\//, ""));
+      await expect(access(diskPath)).resolves.toBeUndefined();
+    }
+  });
+
+  it("derives active roles dynamically in noscript summary", () => {
+    const view = buildContentView(portfolioFiles, { includeVisual: false });
+    const html = renderNoScriptSummary({ identity: view.identity, tr: view.content.tr });
+    expect(html).toContain("Admongrel");
+    expect(html).toContain("14 doğrulanmış sertifika");
+  });
+});
+
+describe("public site accessibility and language behavior", () => {
+  it("renders skip link, main landmark, sequential FAQ/Contact numbering, and syncs document.title with language", () => {
+    const { container } = render(<App />);
+
+    const skipLink = screen.getByRole("link", { name: "İçeriğe atla" });
+    expect(skipLink.getAttribute("href")).toBe("#main-content");
+    expect(container.querySelector("main#main-content")).toBeTruthy();
+
+    expect(container.querySelector("#sss")?.textContent).toContain("(06)");
+    expect(container.querySelector("#iletisim")?.textContent).toContain("(07)");
+
+    expect(document.title).toBe("Samet Kaşmer — Full-Stack Developer & Sistem Geliştirici");
+
+    const langButton = screen.getAllByRole("button", { name: "Dil değiştir / Switch language" })[0];
+    fireEvent.click(langButton);
+    expect(document.documentElement.lang).toBe("en");
+    expect(document.title).toBe("Samet Kaşmer — Full-Stack Developer & Systems Engineer");
+    expect(screen.getByRole("link", { name: "Skip to main content" })).toBeTruthy();
+  });
+
+  it("opens 30s Quick Summary in a native dialog and restores focus on Escape", async () => {
+    render(<App />);
+    const trigger = screen.getAllByRole("button", { name: "30 saniyelik özet" })[0];
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.tagName).toBe("DIALOG");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("skips ScrambleText interval when prefers-reduced-motion is active", () => {
+    reducedMotionMatches = true;
+    const setIntervalSpy = vi.spyOn(window, "setInterval");
+    render(<App />);
+    const beforeCalls = setIntervalSpy.mock.calls.length;
+
+    const heading = screen.getByRole("heading", { level: 2, name: /Hakkımda/ });
+    const scrambleSpan = heading.querySelector(".scramble-lock");
+    expect(scrambleSpan).toBeTruthy();
+    fireEvent.mouseEnter(scrambleSpan);
+    expect(setIntervalSpy.mock.calls.length).toBe(beforeCalls);
+    setIntervalSpy.mockRestore();
+  });
+});
+
+describe("interactive project visuals and view transitions", () => {
+  const trMock = portfolioFiles.site.tr.mock;
+
+  it("supports interactive Standby purge and Game Mode toggle in TimerMock", () => {
+    render(<LegacyProjectVisual componentId="legacy-standby" mock={trMock} lang="tr" />);
+    expect(screen.getByText("3.4 GB")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Temizle" }));
+    expect(screen.getByText("0.18 GB")).toBeTruthy();
+
+    const toggle = screen.getByRole("switch", { name: trMock.gameMode });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("filters clipboard entries live and highlights clicked item in ClipboardMock", () => {
+    render(<LegacyProjectVisual componentId="legacy-clipboard" mock={trMock} lang="tr" />);
+    const search = screen.getByLabelText(trMock.search);
+    fireEvent.change(search, { target: { value: "Fatura" } });
+    expect(screen.getByText("Fatura No: 2026-0192")).toBeTruthy();
+    expect(screen.queryByText("github.com/Layellie")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Fatura No: 2026-0192/ }));
+    expect(screen.getByText("Kopyalandı")).toBeTruthy();
+  });
+
+  it("toggles EyeHealthMock countdown state and fullscreen postpone switch", () => {
+    render(<LegacyProjectVisual componentId="legacy-eyehealth" mock={trMock} lang="tr" />);
+    const pauseBtn = screen.getByRole("button", { name: trMock.eyeRunning });
+    fireEvent.click(pauseBtn);
+    expect(screen.getByRole("button", { name: "Duraklatıldı" })).toBeTruthy();
+
+    const postpone = screen.getByRole("switch", { name: trMock.eyeFullscreen });
+    expect(postpone.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(postpone);
+    expect(postpone.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("runs view transitions with cleanup when supported and skips under reduced motion", async () => {
+    const prepare = vi.fn();
+    const cleanupFn = vi.fn();
+    const update = vi.fn();
+    const original = document.startViewTransition;
+
+    document.startViewTransition = vi.fn((cb) => {
+      cb();
+      return { finished: Promise.resolve() };
+    });
+
+    runViewTransition(update, { prepare, cleanup: cleanupFn });
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(cleanupFn).toHaveBeenCalledTimes(1));
+
+    reducedMotionMatches = true;
+    runViewTransition(update, { prepare, cleanup: cleanupFn });
+    expect(document.startViewTransition).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(2);
+
+    document.startViewTransition = original;
+  });
+
+  it("applies hybrid 50/50 Cursor Specular Spotlight and 3D Tilt split and tracks pointer coordinates", async () => {
+    const { container } = render(<App />);
+
+    // Spotlight alanları: Hakkımda bilgi kutusu + Yetenekler bento kartları + Daha Fazla + Katkı grafiği
+    const aboutSpotlightItems = container.querySelectorAll("#hakkimda [data-spotlight-item]");
+    const skillSpotlightItems = container.querySelectorAll("#yetenekler [data-spotlight-item]");
+    expect(aboutSpotlightItems.length).toBe(portfolioFiles.site.tr.about.facts.length);
+    expect(skillSpotlightItems.length).toBe(portfolioFiles.skills.skillCards.length);
+    expect(container.querySelectorAll("#projeler .spotlight-card").length).toBeGreaterThanOrEqual(1);
+
+    // 3D Tilt korunan alanlar: Odak kartları + GitHub istatistik + Proje kartları + Sertifikalar
+    expect(container.querySelectorAll("#yetenekler .tilt-card").length).toBe(
+      portfolioFiles.skills.focusAreas.length,
+    );
+    expect(container.querySelectorAll("#projeler .tilt-card").length).toBeGreaterThanOrEqual(
+      1 + portfolioFiles.projects.items.length,
+    );
+    expect(container.querySelectorAll("#sertifikalar .tilt-card").length).toBe(
+      portfolioFiles.certificates.items.length,
+    );
+
+    // SpotlightGroup pointermove koordinatlarını CSS değişkenlerine yazar, pointerleave'de kapatır
+    const skillGroup = skillSpotlightItems[0].closest("div.grid");
+    expect(skillGroup).toBeTruthy();
+    fireEvent.pointerMove(skillGroup, { clientX: 120, clientY: 80 });
+    await waitFor(() => {
+      expect(skillSpotlightItems[0].style.getPropertyValue("--spot-opacity")).toBe("1");
+      expect(skillSpotlightItems[0].style.getPropertyValue("--spot-x")).toMatch(/px$/);
+    });
+
+    fireEvent.pointerLeave(skillGroup);
+    expect(skillSpotlightItems[0].style.getPropertyValue("--spot-opacity")).toBe("0");
+  });
+
+  it("moves admin login from navbar to footer and provides quick clickable terminal chips and links", () => {
+    const { container } = render(<App />);
+
+    expect(container.querySelector("header [data-admin-login]")).toBeNull();
+    const footerAdmin = container.querySelector('footer [data-admin-login="footer"]');
+    expect(footerAdmin).toBeTruthy();
+    expect(footerAdmin.getAttribute("href")).toBe("/admin/");
+
+    const chip = screen.getByRole("button", { name: "neofetch" });
+    fireEvent.click(chip);
+
+    const terminalSection = container.querySelector("#terminal");
+    const ghLink = terminalSection.querySelector('a[href="https://github.com/Layellie"]');
+    expect(ghLink).toBeTruthy();
+    expect(ghLink.getAttribute("target")).toBe("_blank");
+  });
+
+  it("opens certificate preview modal with copyable code and PDF open/download actions and restores focus", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const { container } = render(<App />);
+    const firstCard = container.querySelector("[data-cert-code]");
+    expect(firstCard.tagName).toBe("BUTTON");
+    const expectedCode = firstCard.getAttribute("data-cert-code");
+
+    firstCard.focus();
+    fireEvent.click(firstCard);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.tagName).toBe("DIALOG");
+    expect(dialog.textContent).toContain(expectedCode);
+
+    fireEvent.click(screen.getByRole("button", { name: "Kopyala" }));
+    expect(writeText).toHaveBeenCalledWith(expectedCode);
+
+    const openPdf = screen.getByRole("link", { name: "PDF Aç" });
+    const downloadPdf = screen.getByRole("link", { name: "PDF İndir" });
+    expect(openPdf.getAttribute("target")).toBe("_blank");
+    expect(downloadPdf.hasAttribute("download")).toBe(true);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(document.activeElement).toBe(firstCard);
+  });
+
+  it("ignores stale async close events queued by React StrictMode remounts", async () => {
+    const origShowModal = HTMLDialogElement.prototype.showModal;
+    const origClose = HTMLDialogElement.prototype.close;
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+      setTimeout(() => this.dispatchEvent(new Event("close")), 0);
+    };
+
+    const onClose = vi.fn();
+    function StrictDialogHarness() {
+      const ref = useRef(null);
+      useModalDialog(ref, onClose, { lightDismiss: false });
+      return <dialog ref={ref} data-testid="strict-dialog">Open</dialog>;
+    }
+
+    try {
+      render(
+        <StrictMode>
+          <StrictDialogHarness />
+        </StrictMode>,
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(onClose).not.toHaveBeenCalled();
+
+      const dialog = screen.getByTestId("strict-dialog");
+      expect(dialog.open).toBe(true);
+      dialog.close();
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    } finally {
+      HTMLDialogElement.prototype.showModal = origShowModal;
+      HTMLDialogElement.prototype.close = origClose;
+    }
+  });
+});

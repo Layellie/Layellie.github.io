@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 test("footer anonymous-analytics control toggles opt-out, localizes and is keyboard accessible", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(SITE_URL);
-  const toggle = page.getByRole("switch");
+  const toggle = page.getByRole("switch", { name: /Anonim analitik|Anonymous analytics/i });
   await toggle.scrollIntoViewIfNeeded();
   // Default: opted in, TR.
   await expect(toggle).toHaveAttribute("aria-checked", "true");
@@ -34,32 +34,31 @@ test("footer anonymous-analytics control toggles opt-out, localizes and is keybo
   expect(await page.evaluate(() => localStorage.getItem("layellie.analytics.optout.v1"))).toBeNull();
 });
 
-test("admin access stays localized, keyboard accessible and aligned on desktop", async ({ page }) => {
+test("header stays uncluttered while footer exposes localized, keyboard-accessible admin access", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(SITE_URL);
 
   const controls = page.locator("[data-header-controls]");
-  const login = page.locator('[data-admin-login="desktop"]');
   await expect(controls).toBeVisible();
-  await expect(login).toBeVisible();
-  await expect(login).toHaveText(/Giriş Yap/);
-  await expect(login).toHaveAttribute("href", "/admin/");
-  await expect(login).toHaveAttribute("aria-label", "Giriş Yap");
-  await expect(login.evaluate((element) => element.parentElement?.hasAttribute("data-header-controls"))).resolves.toBe(true);
-  await expect(login.evaluate((element) => element.previousElementSibling?.tagName)).resolves.toBe("BUTTON");
-  await expect(login.evaluate((element) => element.nextElementSibling?.getAttribute("data-nav-mail"))).resolves.toBe("desktop");
+  await expect(controls.locator('[data-admin-login]')).toHaveCount(0);
 
-  await login.focus();
-  await expect(login).toBeFocused();
-  expect(await login.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
+  const footerLogin = page.locator('[data-admin-login="footer"]');
+  await footerLogin.scrollIntoViewIfNeeded();
+  await expect(footerLogin).toBeVisible();
+  await expect(footerLogin).toHaveText(/Giriş Yap/);
+  await expect(footerLogin).toHaveAttribute("href", "/admin/");
+  await expect(footerLogin).toHaveAttribute("aria-label", "Giriş Yap");
+
+  await footerLogin.focus();
+  await expect(footerLogin).toBeFocused();
+  expect(await footerLogin.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
 
   await controls.locator('button[aria-label="Dil değiştir / Switch language"]').click();
-  await expect(login).toHaveText(/Log in/);
-  await expect(login).toHaveAttribute("aria-label", "Log in");
+  await expect(footerLogin).toHaveText(/Log in/);
+  await expect(footerLogin).toHaveAttribute("aria-label", "Log in");
 
   for (const width of [1280, 1440, 1600]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(login).toBeVisible();
     const layout = await page.locator("header nav").evaluate((element) => {
       const bounds = element.getBoundingClientRect();
       return {
@@ -76,7 +75,6 @@ test("admin access stays localized, keyboard accessible and aligned on desktop",
   }
 
   await page.setViewportSize({ width: 1024, height: 900 });
-  await expect(login).toBeHidden();
   await expect(page.getByRole("button", { name: "Menü" })).toBeVisible();
   const tabletHeader = await page.locator("header nav").evaluate((element) => ({
     clientWidth: element.clientWidth,
@@ -85,19 +83,18 @@ test("admin access stays localized, keyboard accessible and aligned on desktop",
   expect(tabletHeader.scrollWidth).toBeLessThanOrEqual(tabletHeader.clientWidth);
 });
 
-test("language and email nav actions share the login lime hover/focus indicator on desktop", async ({ page }) => {
+test("language, email and footer login actions share the lime hover/focus indicator on desktop", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(SITE_URL);
 
   const controls = page.locator("[data-header-controls]");
-  const login = page.locator('[data-admin-login="desktop"]');
   const lang = controls.locator('button[aria-label="Dil değiştir / Switch language"]');
   const mail = page.locator('[data-nav-mail="desktop"]');
+  const footerLogin = page.locator('[data-admin-login="footer"]');
   await expect(controls).toBeVisible();
 
-  // `transition-colors` animates the hover colour, so poll until it settles
-  // before reading, otherwise we capture an intermediate value.
   const hoverColor = async (control) => {
+    await control.scrollIntoViewIfNeeded();
     await control.hover();
     let last = null;
     await expect
@@ -112,70 +109,35 @@ test("language and email nav actions share the login lime hover/focus indicator 
     return last;
   };
 
-  // Drive real keyboard navigation so `:focus-visible` reliably matches (a
-  // mouse-driven or chained programmatic focus would suppress the ring).
   const focusViaKeyboard = async (control) => {
+    await control.scrollIntoViewIfNeeded();
     await control.focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
     return control.evaluate((element) => element === document.activeElement);
   };
 
-  // Keyboard focus shows the lime ring on every primary nav action, and hover
-  // turns each control the same accent colour the login control already uses.
-  const runLanguage = async (langLabel) => {
-    for (const control of [login, lang, mail]) {
-      expect(await focusViaKeyboard(control)).toBe(true);
-      await expect(control).toBeFocused();
-      expect(await control.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
-    }
-    const accent = await hoverColor(login);
-    expect(await hoverColor(lang)).toBe(accent);
-    expect(await hoverColor(mail)).toBe(accent);
-    await expect(login).toHaveText(langLabel);
-  };
-
-  await runLanguage(/Giriş Yap/);
-  await lang.click();
-  await runLanguage(/Log in/);
+  for (const control of [lang, mail, footerLogin]) {
+    expect(await focusViaKeyboard(control)).toBe(true);
+    await expect(control).toBeFocused();
+    expect(await control.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
+  }
+  const accent = await hoverColor(footerLogin);
+  expect(await hoverColor(lang)).toBe(accent);
+  expect(await hoverColor(mail)).toBe(accent);
 });
 
-test("mobile menu exposes a full-width localized admin access target", async ({ page }) => {
+test("mobile menu opens as an accessible dialog without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(SITE_URL);
   await page.evaluate(() => localStorage.setItem("lang", "tr"));
   await page.reload();
 
   await page.getByRole("button", { name: "Menü" }).click();
-  const login = page.locator('[data-admin-login="mobile"]');
-  await expect(login).toBeVisible();
-  await expect(login).toHaveText(/Giriş Yap/);
-  await expect(login).toHaveAttribute("href", "/admin/");
-  await expect(login).toHaveAttribute("aria-label", "Giriş Yap");
+  const menuEl = page.locator("[data-mobile-menu]");
+  await expect(menuEl).toBeVisible();
 
-  const target = await login.evaluate((element) => {
-    const bounds = element.getBoundingClientRect();
-    const parent = element.parentElement?.getBoundingClientRect();
-    const parentStyle = element.parentElement ? getComputedStyle(element.parentElement) : null;
-    const horizontalPadding = parentStyle
-      ? parseFloat(parentStyle.paddingLeft) + parseFloat(parentStyle.paddingRight)
-      : 0;
-    return {
-      height: bounds.height,
-      width: bounds.width,
-      parentContentWidth: (parent?.width || 0) - horizontalPadding,
-    };
-  });
-  expect(target.height).toBeGreaterThanOrEqual(48);
-  expect(Math.abs(target.width - target.parentContentWidth)).toBeLessThanOrEqual(1);
-
-  for (let index = 0; index < 12; index += 1) {
-    if (await login.evaluate((element) => document.activeElement === element)) break;
-    await page.keyboard.press("Tab");
-  }
-  await expect(login).toBeFocused();
-  expect(await login.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
-  const menu = await page.locator("[data-mobile-menu]").evaluate((element) => {
+  const menu = await menuEl.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
     return {
       left: bounds.left,
@@ -188,4 +150,7 @@ test("mobile menu exposes a full-width localized admin access target", async ({ 
   expect(menu.left).toBeGreaterThanOrEqual(0);
   expect(menu.right).toBeLessThanOrEqual(menu.viewport);
   expect(menu.scrollWidth).toBeLessThanOrEqual(menu.clientWidth);
+
+  await page.keyboard.press("Escape");
+  await expect(menuEl).toBeHidden();
 });

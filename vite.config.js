@@ -24,6 +24,7 @@ function resolveTailwindSources() {
   const sources = [
     "./App.jsx",
     "./main.jsx",
+    "./site",
     "./content/availability.js",
     "./components/LegacyProjectVisuals.jsx",
     "./components/PortfolioOverlays.jsx",

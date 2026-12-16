@@ -7,10 +7,12 @@ import {
   Github,
   Languages,
   Linkedin,
+  LogIn,
   Mail,
   Search,
   X,
 } from "lucide-react";
+import { useModalDialog } from "../site/hooks/useModalDialog.js";
 
 function SpriteIcon({ id, className = "h-4 w-4" }) {
   return (
@@ -37,11 +39,22 @@ function openMailto(email) {
   window.location.href = ["mail", "to:", email].join("");
 }
 
-export function CommandPaletteOverlay({ t, lang, setLang, navKeys, identity, onClose }) {
+export function CommandPaletteOverlay({
+  t,
+  lang,
+  setLang,
+  navKeys,
+  identity,
+  onClose,
+  returnFocusRef,
+}) {
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
+  const dialogRef = useRef(null);
   const inputRef = useRef(null);
   const activeRef = useRef(null);
+
+  useModalDialog(dialogRef, onClose, { lightDismiss: true, returnFocusRef });
 
   const commands = useMemo(() => {
     const go = (href) => () => {
@@ -93,6 +106,13 @@ export function CommandPaletteOverlay({ t, lang, setLang, navKeys, identity, onC
         action: () => window.open(identity.linkedin, "_blank", "noopener"),
       },
       {
+        id: "admin",
+        label: `${t.nav.login} · /admin/`,
+        hint: t.cmd.open,
+        icon: LogIn,
+        action: () => window.location.assign("/admin/"),
+      },
+      {
         id: "top",
         label: t.cmd.toTop,
         hint: "",
@@ -136,70 +156,62 @@ export function CommandPaletteOverlay({ t, lang, setLang, navKeys, identity, onC
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (filtered[index]) run(filtered[index]);
-    } else if (e.key === "Escape") {
-      onClose();
     }
   };
 
   return (
-    <div className="overlay-fade fixed inset-0 z-[90] flex items-start justify-center px-4 pt-[12vh]">
-      <div
-        className="absolute inset-0 bg-canvas/70 backdrop-blur-sm"
-        onClick={onClose}
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="modal-pop relative w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl shadow-black/50"
-      >
-        <div className="flex items-center gap-3 border-b border-line px-4">
-          <Search className="h-4 w-4 shrink-0 text-faint" />
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder={t.cmd.placeholder}
-            className="w-full bg-transparent py-4 text-sm text-ink outline-none placeholder:text-faint"
-          />
-          <kbd className="shrink-0 rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-faint">
-            ESC
-          </kbd>
-        </div>
-        <div className="max-h-[320px] overflow-y-auto p-2">
-          {filtered.length === 0 ? (
-            <div className="px-3 py-8 text-center text-sm text-faint">
-              {t.cmd.empty}
-            </div>
-          ) : (
-            filtered.map((cmd, i) => {
-              const Icon = cmd.icon;
-              return (
-                <button
-                  key={cmd.id}
-                  ref={i === index ? activeRef : null}
-                  onMouseMove={() => setIndex(i)}
-                  onClick={() => run(cmd)}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
-                    i === index
-                      ? "bg-elevated text-ink"
-                      : "text-muted hover:bg-elevated/60"
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0 text-accent" />
-                  <span className="truncate">{cmd.label}</span>
-                  {cmd.hint && (
-                    <span className="ml-auto shrink-0 text-[11px] uppercase tracking-wider text-faint">
-                      {cmd.hint}
-                    </span>
-                  )}
-                </button>
-              );
-            })
-          )}
-        </div>
+    <dialog
+      ref={dialogRef}
+      closedby="any"
+      aria-label={t.cmd.placeholder}
+      className="site-dialog surface-card mx-auto mt-[12vh] mb-auto w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl shadow-black/50"
+    >
+      <div className="flex items-center gap-3 border-b border-line px-4">
+        <Search className="h-4 w-4 shrink-0 text-faint" />
+        <input
+          ref={inputRef}
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={t.cmd.placeholder}
+          aria-label={t.cmd.placeholder}
+          className="w-full bg-transparent py-4 text-sm text-ink outline-none placeholder:text-faint"
+        />
+        <kbd className="shrink-0 rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-faint">
+          ESC
+        </kbd>
       </div>
-    </div>
+      <div className="max-h-[320px] overflow-y-auto p-2">
+        {filtered.length === 0 ? (
+          <div className="px-3 py-8 text-center text-sm text-faint">{t.cmd.empty}</div>
+        ) : (
+          filtered.map((cmd, i) => {
+            const Icon = cmd.icon;
+            return (
+              <button
+                key={cmd.id}
+                type="button"
+                ref={i === index ? activeRef : null}
+                onMouseMove={() => setIndex(i)}
+                onClick={() => run(cmd)}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
+                  i === index ? "bg-elevated text-ink" : "text-muted hover:bg-elevated/60"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0 text-accent" />
+                <span className="truncate">{cmd.label}</span>
+                {cmd.hint && (
+                  <span className="ml-auto shrink-0 text-[11px] uppercase tracking-wider text-faint">
+                    {cmd.hint}
+                  </span>
+                )}
+              </button>
+            );
+          })
+        )}
+      </div>
+    </dialog>
   );
 }
 
@@ -230,15 +242,16 @@ const SUMMARY_TEXT = {
   },
 };
 
-export function QuickSummaryOverlay({ t, lang, identity, onClose }) {
+export function QuickSummaryOverlay({ t, lang, identity, onClose, returnFocusRef }) {
   const [copied, setCopied] = useState(false);
+  const dialogRef = useRef(null);
   const s = SUMMARY_TEXT[lang] || SUMMARY_TEXT.tr;
 
+  useModalDialog(dialogRef, onClose, { lightDismiss: true, returnFocusRef });
+
   useEffect(() => {
-    document.body.style.overflow = "hidden";
     document.body.classList.add("summary-open");
     return () => {
-      document.body.style.overflow = "";
       document.body.classList.remove("summary-open");
     };
   }, []);
@@ -255,19 +268,14 @@ export function QuickSummaryOverlay({ t, lang, identity, onClose }) {
   };
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
+      closedby="any"
       data-summary-modal=""
-      role="dialog"
-      aria-modal="true"
-      aria-label={s.badge}
-      onClick={onClose}
-      className="overlay-fade fixed inset-0 z-[95] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm md:p-6"
+      aria-labelledby="quick-summary-title"
+      className="site-dialog surface-card m-auto max-h-[88vh] w-[calc(100%-2rem)] max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-surface p-0 text-ink shadow-2xl shadow-black/80 open:flex"
     >
-      <div
-        data-summary-card=""
-        onClick={(e) => e.stopPropagation()}
-        className="modal-pop flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl shadow-black/80"
-      >
+      <div data-summary-card="" className="flex max-h-[88vh] w-full flex-col overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-elevated/60 px-6 py-4">
           <div className="flex items-center gap-2.5">
             <span className="h-2.5 w-2.5 rounded-full bg-accent" />
@@ -279,16 +287,17 @@ export function QuickSummaryOverlay({ t, lang, identity, onClose }) {
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas/60 px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent/50 hover:text-accent"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas/60 px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent/50 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <SpriteIcon id="file-text" className="h-3.5 w-3.5" />
               {s.print}
             </button>
             <button
               type="button"
+              autoFocus
               onClick={onClose}
               aria-label={s.close}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line text-muted transition-colors hover:border-accent/50 hover:text-ink"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line text-muted transition-colors hover:border-accent/50 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <X className="h-4 w-4" />
             </button>
@@ -298,10 +307,13 @@ export function QuickSummaryOverlay({ t, lang, identity, onClose }) {
         <div className="space-y-6 overflow-y-auto p-6 md:p-7">
           <div className="flex flex-col gap-3 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
+              <h1
+                id="quick-summary-title"
+                className="font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl"
+              >
                 {identity.name}
                 <span className="text-accent">.</span>
-              </h2>
+              </h1>
               <p className="mt-1 text-sm font-medium text-ink/90">{t.hero.role}</p>
               <p className="mt-1 text-xs text-muted">
                 {t.hero.location} · {t.hero.available}
@@ -313,9 +325,9 @@ export function QuickSummaryOverlay({ t, lang, identity, onClose }) {
           </div>
 
           <div>
-            <h3 className="font-mono text-[11px] uppercase tracking-wider text-faint">
+            <h2 className="font-mono text-[11px] uppercase tracking-wider text-faint">
               {s.stackTitle}
-            </h3>
+            </h2>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {t.skills.languages.map((l) => (
                 <span
@@ -330,9 +342,9 @@ export function QuickSummaryOverlay({ t, lang, identity, onClose }) {
           </div>
 
           <div>
-            <h3 className="font-mono text-[11px] uppercase tracking-wider text-faint">
+            <h2 className="font-mono text-[11px] uppercase tracking-wider text-faint">
               {s.projectsTitle}
-            </h3>
+            </h2>
             <div className="mt-2.5 grid gap-3">
               {t.projects.items.map((p) => (
                 <a
@@ -358,9 +370,7 @@ export function QuickSummaryOverlay({ t, lang, identity, onClose }) {
                       <SpriteIcon id="arrow-up-right" className="h-3.5 w-3.5" />
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted">
-                    {p.description}
-                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted">{p.description}</p>
                 </a>
               ))}
             </div>
@@ -368,15 +378,17 @@ export function QuickSummaryOverlay({ t, lang, identity, onClose }) {
 
           {timeline.length > 0 && (
             <div>
-              <h3 className="font-mono text-[11px] uppercase tracking-wider text-faint">
+              <h2 className="font-mono text-[11px] uppercase tracking-wider text-faint">
                 {s.timelineTitle}
-              </h3>
+              </h2>
               <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
                 {timeline.map((item, i) => (
                   <div
                     key={`${item.period}-${i}`}
                     className={`rounded-xl border p-3.5 ${
-                      item.active ? "border-accent/35 bg-accent/[0.06]" : "border-line bg-canvas/35"
+                      item.active
+                        ? "border-accent/35 bg-accent/[0.06]"
+                        : "border-line bg-canvas/35"
                     }`}
                   >
                     <div className="font-mono text-[10px] uppercase tracking-wider text-accent">
@@ -433,6 +445,6 @@ export function QuickSummaryOverlay({ t, lang, identity, onClose }) {
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

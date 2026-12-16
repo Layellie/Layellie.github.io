@@ -1,0 +1,679 @@
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Sparkles, Users } from "lucide-react";
+import { githubRepositoryName, selectMoreGithubRepositories } from "../../content/githubUrls.js";
+import { IDENTITY, portfolioFiles } from "../../content/publicContent.js";
+import { syncStatusVersion } from "../../presence/systemStatus.js";
+import { useLang } from "../context/LangContext.jsx";
+import { useGithub } from "../hooks/useGithub.js";
+import { useNearViewport } from "../hooks/useViewport.js";
+import { WRAP, formatRelativePush, isAutomatedBrowser } from "../lib/browser.js";
+import { prefersReducedMotion } from "../lib/mediaPreferences.js";
+import {
+  MagneticButton,
+  Reveal,
+  ScrambleText,
+  SectionHeader,
+  SpotlightCard,
+  SpriteIcon,
+  TiltCard,
+} from "../components/UiPrimitives.jsx";
+
+const ProjectVisual = lazy(() => import("../../components/project-visuals/ProjectVisual.jsx"));
+const LegacyProjectVisual = lazy(() => import("../../components/LegacyProjectVisuals.jsx"));
+
+function DeferredProjectVisual(props) {
+  const { reference, mock, lang } = props;
+  const ref = useRef(null);
+  const near = useNearViewport(ref, "900px 0px");
+
+  const placeholder = (
+    <div aria-hidden className="aspect-[4/3] w-full rounded-2xl border border-line bg-elevated/60" />
+  );
+
+  // Dekoratif proje mockup'ları bölüm görüş alanına yaklaşırken (900px önce)
+  // ayrı chunk'tan yüklenir; metin ve SEO bağlantıları ilk boyamada hazırdır.
+  if (reference?.mode === "custom" && reference.componentId) {
+    return (
+      <div ref={ref}>
+        {near ? (
+          <Suspense fallback={placeholder}>
+            <LegacyProjectVisual componentId={reference.componentId} mock={mock} lang={lang} />
+          </Suspense>
+        ) : (
+          placeholder
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div ref={ref}>
+      {near ? (
+        <Suspense fallback={placeholder}>
+          <ProjectVisual {...props} />
+        </Suspense>
+      ) : (
+        placeholder
+      )}
+    </div>
+  );
+}
+
+// Görünüme girince 0'dan hedef değere tek seferlik sayan animasyonlu sayaç.
+function Counter({ value, duration = 1.15 }) {
+  const ref = useRef(null);
+  const [inView, setInView] = useState(
+    () => typeof IntersectionObserver === "undefined" || prefersReducedMotion(),
+  );
+  const [display, setDisplay] = useState(() => (prefersReducedMotion() ? value : 0));
+
+  useEffect(() => {
+    const el = ref.current;
+    if (inView || !el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "-40px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [inView]);
+
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      setDisplay(value);
+      return undefined;
+    }
+    if (!inView) return undefined;
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / (duration * 1000));
+      const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+      setDisplay(Math.round(value * eased));
+      if (t < 1) frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [inView, value, duration]);
+
+  return (
+    <span ref={ref} className="tabular-nums">
+      {display}
+    </span>
+  );
+}
+
+function GithubStats({ stats }) {
+  const { t } = useLang();
+  const labels = t.projects.stats;
+  const cards = [
+    { spriteId: "folder-git-2", value: stats.repos, label: labels.repos },
+    { spriteId: "star", value: stats.stars, label: labels.stars },
+    { icon: Users, value: stats.followers, label: labels.followers },
+  ];
+  return (
+    <Reveal>
+      <TiltCard maxTilt={4} className="mt-16 rounded-2xl">
+        <div className="surface-card grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-line bg-line">
+          {cards.map((c) => (
+            <a
+              key={c.label}
+              href={IDENTITY.github}
+              target="_blank"
+              rel="noreferrer"
+              className="group flex flex-col gap-1 bg-surface p-5 transition-colors hover:bg-elevated md:p-7"
+            >
+              {c.spriteId ? (
+                <SpriteIcon id={c.spriteId} className="h-5 w-5 text-accent" />
+              ) : (
+                <c.icon className="h-5 w-5 text-accent" />
+              )}
+              <div className="mt-2 font-display text-3xl tracking-tight tabular-nums md:text-4xl">
+                <Counter value={c.value} />
+                {c.value > 0 && <span className="text-accent">+</span>}
+              </div>
+              <div className="text-xs uppercase tracking-wider text-faint">{c.label}</div>
+            </a>
+          ))}
+        </div>
+      </TiltCard>
+    </Reveal>
+  );
+}
+
+const CONTRIB_CACHE_KEY = "layellie_github_contrib_v1";
+const CONTRIB_CACHE_TTL = 6 * 60 * 60 * 1000; // 6 saat
+const HEATMAP_LEVELS = ["#15151a", "#2f3f12", "#5d7e1c", "#9ad429", "#d6ff3f"];
+
+function readCachedContributions() {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(CONTRIB_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      Array.isArray(parsed.days) &&
+      parsed.days.length > 0 &&
+      typeof parsed.timestamp === "number"
+    ) {
+      return parsed;
+    }
+  } catch {
+    /* localStorage kapalı */
+  }
+  return null;
+}
+
+function formatContributionDate(isoDate, lang) {
+  if (!isoDate) return "";
+  try {
+    const [y, m, d] = isoDate.split("-").map(Number);
+    const date = new Date(Date.UTC(y, m - 1, d));
+    return new Intl.DateTimeFormat(lang === "tr" ? "tr-TR" : "en-US", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(date);
+  } catch {
+    return isoDate;
+  }
+}
+
+function groupContributionsIntoWeeks(days) {
+  const weeks = [];
+  let current = [];
+  for (const day of days) {
+    const weekday = new Date(`${day.date}T00:00:00Z`).getUTCDay();
+    if (weeks.length === 0 && current.length === 0 && weekday > 0) {
+      for (let pad = 0; pad < weekday; pad += 1) current.push(null);
+    }
+    current.push(day);
+    if (current.length === 7) {
+      weeks.push(current);
+      current = [];
+    }
+  }
+  if (current.length > 0) {
+    while (current.length < 7) current.push(null);
+    weeks.push(current);
+  }
+  return weeks;
+}
+
+function ContributionGraph() {
+  const { t, lang } = useLang();
+  const containerRef = useRef(null);
+  const near = useNearViewport(containerRef, "350px 0px");
+  const [cached] = useState(() => readCachedContributions());
+  const [days, setDays] = useState(() => cached?.days || null);
+  const [total, setTotal] = useState(() => cached?.total || 0);
+  const [fallbackImg, setFallbackImg] = useState(false);
+  const [imgOk, setImgOk] = useState(true);
+  const [hovered, setHovered] = useState(null);
+
+  useEffect(() => {
+    if (!near || isAutomatedBrowser()) return undefined;
+    const freshCache = readCachedContributions();
+    if (freshCache && Date.now() - freshCache.timestamp < CONTRIB_CACHE_TTL) {
+      setDays(freshCache.days);
+      setTotal(freshCache.total);
+      return undefined;
+    }
+
+    let active = true;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+
+    fetch(`https://github-contributions-api.jogruber.de/v4/${IDENTITY.githubUser}?y=last`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!active) return;
+        const list = Array.isArray(payload?.contributions) ? payload.contributions : [];
+        if (!list.length) {
+          setFallbackImg(true);
+          return;
+        }
+        const computedTotal =
+          typeof payload?.total?.lastYear === "number"
+            ? payload.total.lastYear
+            : list.reduce((sum, item) => sum + (Number(item?.count) || 0), 0);
+        const trimmed = list.map((item) => ({
+          date: String(item.date || ""),
+          count: Number(item.count) || 0,
+          level: Math.max(0, Math.min(4, Number(item.level) || 0)),
+        }));
+        setDays(trimmed);
+        setTotal(computedTotal);
+        setFallbackImg(false);
+        try {
+          window.localStorage.setItem(
+            CONTRIB_CACHE_KEY,
+            JSON.stringify({ days: trimmed, total: computedTotal, timestamp: Date.now() }),
+          );
+        } catch {
+          /* kota veya gizlilik kısıtı */
+        }
+      })
+      .catch(() => {
+        if (active && !days) setFallbackImg(true);
+      })
+      .finally(() => window.clearTimeout(timer));
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [near]);
+
+  const weeks = useMemo(() => (days ? groupContributionsIntoWeeks(days) : []), [days]);
+
+  if (fallbackImg && !imgOk) return null;
+
+  const cellSize = 11;
+  const gap = 3;
+  const step = cellSize + gap;
+  const svgWidth = Math.max(1, weeks.length) * step - gap;
+  const svgHeight = 7 * step - gap;
+  const loadFallbackImg = fallbackImg && near && !isAutomatedBrowser();
+
+  return (
+    <Reveal>
+      <SpotlightCard className="surface-card mt-5 overflow-hidden rounded-2xl border border-line bg-surface/40 p-6 md:p-8">
+        <div ref={containerRef} className="relative z-10">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 uppercase tracking-wider text-faint">
+              <SpriteIcon id="github" className="h-3.5 w-3.5" /> {t.projects.contributions}
+            </div>
+            {days && (
+              <div className="font-mono text-[11px] tabular-nums text-muted" aria-live="polite">
+                {hovered ? (
+                  <>
+                    <span className="text-accent">{hovered.count}</span>{" "}
+                    {lang === "tr" ? "katkı" : hovered.count === 1 ? "contribution" : "contributions"}{" "}
+                    · {formatContributionDate(hovered.date, lang)}
+                  </>
+                ) : (
+                  <>
+                    <span className="text-ink">{total.toLocaleString(lang === "tr" ? "tr-TR" : "en-US")}</span>{" "}
+                    {lang === "tr" ? "katkı · son 1 yıl" : "contributions · last year"}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {days ? (
+              <svg
+                role="img"
+                aria-label={`${t.projects.contributions}: ${total}`}
+                viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+                className="h-[106px] w-full min-w-[680px]"
+                onMouseLeave={() => setHovered(null)}
+              >
+                {weeks.map((week, wIdx) =>
+                  week.map((day, dIdx) =>
+                    day ? (
+                      <rect
+                        key={day.date}
+                        x={wIdx * step}
+                        y={dIdx * step}
+                        width={cellSize}
+                        height={cellSize}
+                        rx="2.5"
+                        fill={HEATMAP_LEVELS[day.level]}
+                        className="cursor-pointer transition-opacity hover:opacity-80"
+                        onMouseEnter={() => setHovered(day)}
+                      >
+                        <title>
+                          {`${formatContributionDate(day.date, lang)}: ${day.count}`}
+                        </title>
+                      </rect>
+                    ) : null,
+                  ),
+                )}
+              </svg>
+            ) : loadFallbackImg ? (
+              <img
+                src={`https://ghchart.rshah.org/d6ff3f/${IDENTITY.githubUser}`}
+                alt={t.projects.contributions}
+                loading="lazy"
+                decoding="async"
+                width="720"
+                height="112"
+                onError={() => setImgOk(false)}
+                className="w-full min-w-[680px] opacity-90"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="h-[106px] w-full min-w-[680px] rounded-xl bg-canvas/35"
+              />
+            )}
+          </div>
+
+          {days && (
+            <div className="mt-3 flex items-center justify-end gap-1.5 font-mono text-[10px] text-faint">
+              <span>{lang === "tr" ? "Az" : "Less"}</span>
+              {HEATMAP_LEVELS.map((color) => (
+                <span
+                  key={color}
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 rounded-[2.5px]"
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+              <span>{lang === "tr" ? "Çok" : "More"}</span>
+            </div>
+          )}
+        </div>
+      </SpotlightCard>
+    </Reveal>
+  );
+}
+
+const LANG_COLORS = {
+  "C#": "#178600",
+  "C++": "#f34b7d",
+  C: "#555555",
+  JavaScript: "#f1e05a",
+  TypeScript: "#3178c6",
+  HTML: "#e34c26",
+  CSS: "#563d7c",
+  PHP: "#4F5D95",
+  Python: "#3572A5",
+  Shell: "#89e051",
+  Batchfile: "#C1F12E",
+  PowerShell: "#012456",
+};
+
+function RepoCard({ repo, noDesc }) {
+  const license =
+    repo.license?.spdx_id && repo.license.spdx_id !== "NOASSERTION" ? repo.license.spdx_id : null;
+  return (
+    <a
+      href={repo.html_url}
+      target="_blank"
+      rel="noreferrer"
+      className="surface-card group flex h-full flex-col rounded-2xl border border-line bg-surface/40 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-[#34343c] hover:bg-surface"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2 font-medium">
+          <SpriteIcon id="folder-git-2" className="h-4 w-4 shrink-0 text-accent" />
+          <span className="truncate">{repo.name}</span>
+        </div>
+        <SpriteIcon
+          id="arrow-up-right"
+          className="h-4 w-4 shrink-0 text-faint transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent"
+        />
+      </div>
+
+      <p className="mt-3 line-clamp-2 flex-1 text-sm text-muted">{repo.description || noDesc}</p>
+
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs tabular-nums text-faint">
+        {repo.language && (
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: LANG_COLORS[repo.language] || "#8b8b94" }}
+            />
+            {repo.language}
+          </span>
+        )}
+        <span className="inline-flex items-center gap-1">
+          <SpriteIcon id="star" className="h-3.5 w-3.5" /> {repo.stargazers_count}
+        </span>
+        {license && (
+          <span className="ml-auto rounded-full border border-line px-2 py-0.5">{license}</span>
+        )}
+      </div>
+    </a>
+  );
+}
+
+function MoreRepos({ repos, labels }) {
+  if (!repos.length) return null;
+  return (
+    <Reveal delay={0.08}>
+      <div className="mt-12 md:mt-16">
+        <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-faint">
+          <Sparkles className="h-3.5 w-3.5" /> {labels.title}
+        </div>
+        <p className="mt-2 text-sm text-muted">{labels.subtitle}</p>
+
+        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {repos.map((r) => (
+            <TiltCard key={r.id} maxTilt={5} className="h-full rounded-2xl">
+              <RepoCard repo={r} noDesc={labels.noDesc} />
+            </TiltCard>
+          ))}
+        </div>
+
+        <div className="mt-6">
+          <a
+            href={IDENTITY.github}
+            target="_blank"
+            rel="noreferrer"
+            className="group/btn inline-flex items-center gap-2 text-sm font-medium text-muted transition-colors hover:text-ink"
+          >
+            <SpriteIcon id="github" className="h-4 w-4" /> {labels.viewAll}
+            <SpriteIcon
+              id="arrow-up-right"
+              className="h-4 w-4 transition-transform group-hover/btn:-translate-y-0.5 group-hover/btn:translate-x-0.5"
+            />
+          </a>
+        </div>
+      </div>
+    </Reveal>
+  );
+}
+
+function ProjectCard({
+  project,
+  num,
+  reverse,
+  viewLabel,
+  statusLabel,
+  liveRepo,
+  releaseDownloads = 0,
+  latestTag = "",
+}) {
+  const { t, lang } = useLang();
+  const updatedLabel = liveRepo?.pushed_at ? formatRelativePush(liveRepo.pushed_at, lang) : "";
+  const updatedPrefix = lang === "tr" ? "Son güncelleme:" : "Last updated:";
+  const statusItems = useMemo(
+    () => syncStatusVersion(project.status, latestTag),
+    [project.status, latestTag],
+  );
+  return (
+    <Reveal y={22}>
+      <TiltCard maxTilt={3} className="rounded-3xl">
+        <article
+          data-project-id={project.id}
+          className="surface-card group grid grid-cols-1 items-center gap-8 rounded-3xl border border-line bg-surface/30 p-6 transition-colors duration-300 hover:border-[#33333a] md:p-8 lg:grid-cols-12 lg:gap-12 lg:p-10"
+        >
+          <div className={`lg:col-span-6 ${reverse ? "lg:order-2" : ""}`}>
+            <DeferredProjectVisual
+              reference={project.visual}
+              presets={portfolioFiles.visuals.presets}
+              lang={lang}
+              mock={t.mock}
+            />
+          </div>
+
+          <div className={`lg:col-span-6 ${reverse ? "lg:order-1" : ""}`}>
+            <div className="flex items-start justify-between gap-3 text-xs text-faint">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-mono text-accent">({num})</span>
+                <span className="h-px w-8 bg-line" />
+                <span className="text-muted">{project.type}</span>
+                <span>·</span>
+                <span className="tabular-nums">{project.year}</span>
+              </div>
+              <span className="shrink-0 rounded-full border border-line px-2 py-0.5">
+                {project.license}
+              </span>
+            </div>
+
+            {liveRepo && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs tabular-nums text-muted">
+                <span className="inline-flex items-center gap-1">
+                  <SpriteIcon id="star" className="h-3.5 w-3.5 text-accent" />
+                  {liveRepo.stargazers_count ?? 0}
+                </span>
+                {releaseDownloads > 0 && (
+                  <>
+                    <span className="text-faint">·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <SpriteIcon id="download" className="h-3.5 w-3.5 text-accent" />
+                      {releaseDownloads.toLocaleString(lang === "tr" ? "tr-TR" : "en-US")}
+                    </span>
+                  </>
+                )}
+                {updatedLabel && (
+                  <>
+                    <span className="text-faint">·</span>
+                    <span>
+                      {updatedPrefix} {updatedLabel}
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
+
+            <h3 className="mt-4 font-display text-[clamp(2rem,4.5vw,3.25rem)] font-semibold leading-[0.95] tracking-tight">
+              <ScrambleText text={project.name} />
+            </h3>
+
+            <div role="group" className="mt-4 flex flex-wrap gap-2" aria-label={statusLabel}>
+              {statusItems.map((status, i) => (
+                <span
+                  key={status}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium before:inline-block before:h-1.5 before:w-1.5 before:rounded-full before:content-[''] ${
+                    i === 0
+                      ? "border-accent/25 bg-accent/10 text-accent before:bg-accent"
+                      : "border-line bg-canvas/40 text-muted before:bg-faint"
+                  }`}
+                >
+                  {status}
+                </span>
+              ))}
+            </div>
+
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted">
+              {project.description}
+            </p>
+
+            <ul className="mt-5 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+              {project.features.map((f) => (
+                <li
+                  key={f}
+                  className="flex items-start gap-2 text-xs leading-relaxed text-ink/85 md:text-sm"
+                >
+                  <SpriteIcon id="check" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              {project.stack.map((stk) => (
+                <span
+                  key={stk}
+                  className="rounded-full border border-line bg-canvas/40 px-3 py-1 font-mono text-xs text-muted"
+                >
+                  {stk}
+                </span>
+              ))}
+            </div>
+
+            <MagneticButton
+              href={project.github}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`${project.name} — ${viewLabel}`}
+              className="group/btn mt-6 items-center gap-2 rounded-full border border-line px-5 py-3 text-sm font-medium transition-colors hover:bg-ink hover:text-canvas"
+            >
+              <SpriteIcon id="github" className="h-4 w-4" />
+              <span className="ui-label" data-label={viewLabel} />
+              <SpriteIcon
+                id="arrow-up-right"
+                className="h-4 w-4 transition-transform group-hover/btn:-translate-y-0.5 group-hover/btn:translate-x-0.5"
+              />
+            </MagneticButton>
+          </div>
+        </article>
+      </TiltCard>
+    </Reveal>
+  );
+}
+
+export function Projects() {
+  const { t } = useLang();
+  const p = t.projects;
+  const sectionRef = useRef(null);
+  const near = useNearViewport(sectionRef, "400px 0px");
+  const flagshipRepos = useMemo(
+    () => p.items.map((proj) => githubRepositoryName(proj.github)).filter(Boolean),
+    [p.items],
+  );
+  const { stats, repos, downloadsByRepo, latestTagByRepo } = useGithub(
+    IDENTITY.githubUser,
+    IDENTITY.statsFallback,
+    near,
+    flagshipRepos,
+  );
+
+  // Flagship projeler elde küratörlü; geri kalan repolar otomatik listelenir.
+  const moreRepos = useMemo(() => selectMoreGithubRepositories(repos, p.items), [repos, p.items]);
+  const repoByName = useMemo(
+    () => new Map(repos.map((r) => [String(r.name || "").toLowerCase(), r])),
+    [repos],
+  );
+
+  return (
+    <section ref={sectionRef} id="projeler" className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
+      <Reveal>
+        <SectionHeader index={p.index} title={p.title} kicker={p.kicker} />
+      </Reveal>
+
+      <GithubStats stats={stats} />
+
+      <ContributionGraph />
+
+      <div className="mt-8 space-y-8 md:mt-12 md:space-y-12">
+        {p.items.map((proj, i) => {
+          const repoName = githubRepositoryName(proj.github)?.toLowerCase();
+          return (
+            <ProjectCard
+              key={proj.id}
+              project={proj}
+              num={String(i + 1).padStart(2, "0")}
+              reverse={i % 2 === 1}
+              viewLabel={p.view}
+              statusLabel={p.statusLabel}
+              liveRepo={repoName ? repoByName.get(repoName) || null : null}
+              releaseDownloads={repoName ? downloadsByRepo?.[repoName] || 0 : 0}
+              latestTag={repoName ? latestTagByRepo?.[repoName] || "" : ""}
+            />
+          );
+        })}
+      </div>
+
+      <MoreRepos repos={moreRepos} labels={p.more} />
+    </section>
+  );
+}

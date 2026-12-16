@@ -46,7 +46,7 @@ function renderDiscordCardShell({ identity, hero, discordPresence }) {
       : "";
 
   return [
-    '<aside aria-label="Discord canlı profil kartı" data-discord-presence="offline" data-presence-kind="offline" class="mx-auto flex w-full max-w-[342px] flex-col overflow-hidden rounded-2xl border border-[#1f1f24] bg-[#050507] shadow-[0_24px_60px_rgba(0,0,0,0.75)] lg:mx-0 lg:w-[326px] lg:shrink-0">',
+    '<aside aria-label="Discord canlı profil kartı" data-discord-presence="offline" data-presence-kind="offline" class="surface-card mx-auto flex w-full max-w-[342px] flex-col overflow-hidden rounded-2xl border border-[#1f1f24] bg-[#050507] shadow-[0_24px_60px_rgba(0,0,0,0.75)] lg:mx-0 lg:w-[326px] lg:shrink-0">',
     '<div class="relative aspect-[3/1] w-full shrink-0 overflow-hidden bg-[radial-gradient(circle_at_82%_20%,rgba(214,255,63,0.18),transparent_58%),linear-gradient(135deg,#0f0f14_0%,#050507_100%)]">',
     bannerPath
       ? `<img src="${escapeHtml(bannerPath)}"${bannerSrcSet} alt="Layellie profil banner" width="324" height="108" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover" />`
@@ -93,6 +93,7 @@ export function renderInitialShellHtml({ identity, tr, discordPresence = null, a
 
   return [
     '<div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0" style="background:radial-gradient(70% 55% at 50% -10%, rgba(214,255,63,0.07), transparent 70%)"></div>',
+    '<a href="#main-content" class="skip-link">İçeriğe atla</a>',
     '<header class="fixed inset-x-0 top-0 z-50 border-b border-transparent transition-all duration-500">',
     '<nav class="mx-auto w-full max-w-[1380px] px-6 md:px-10 flex h-16 items-center justify-between md:h-20">',
     '<a href="#anasayfa" class="inline-flex items-center gap-2.5"><span class="h-2.5 w-2.5 rounded-full bg-accent"></span><span class="font-brand text-xl leading-none tracking-[0.04em]">Laye77ie</span></a>',
@@ -104,7 +105,6 @@ export function renderInitialShellHtml({ identity, tr, discordPresence = null, a
     `<a href="#iletisim" class="relative whitespace-nowrap text-xs transition-colors 2xl:text-sm text-muted hover:text-ink">${escapeHtml(nav.contact)}</a>`,
     `<button type="button" data-summary-trigger="desktop" class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-accent/35 bg-accent/10 px-3 text-xs font-medium text-accent transition-colors">Özet</button>`,
     `<button type="button" aria-label="Dil değiştir / Switch language" class="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm font-medium transition-colors">${GLOBE_SVG}EN</button>`,
-    `<a href="/admin/" aria-label="${escapeHtml(nav.login)}" data-admin-login="desktop" class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-line px-3 text-xs text-muted transition-colors xl:px-4 xl:text-sm">${escapeHtml(nav.login)}</a>`,
     `<a href="#iletisim" data-nav-mail="desktop" class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-line px-3 text-xs transition-colors xl:px-4 xl:text-sm">${escapeHtml(nav.mail)}</a>`,
     "</div>",
     '<div class="flex items-center gap-2 xl:hidden">',
@@ -113,7 +113,8 @@ export function renderInitialShellHtml({ identity, tr, discordPresence = null, a
     '<button type="button" aria-label="Menü" class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg></button>',
     "</div>",
     "</nav></header>",
-    '<main class="relative z-10 overflow-x-clip">',
+    '<main id="main-content" tabindex="-1" class="relative z-10 overflow-x-clip focus:outline-none">',
+    '<div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 h-screen min-h-[640px] overflow-hidden -z-10"><div class="hero-grid absolute inset-0 opacity-75"></div></div>',
     '<section id="anasayfa" class="mx-auto w-full max-w-[1380px] px-6 md:px-10 relative flex flex-col justify-center pb-14 pt-24 lg:min-h-screen lg:pb-16 lg:pt-28">',
     "<div>",
     '<div class="hero-rise mb-5 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm lg:mb-8 lg:gap-3" style="--hero-dur:0.7s">',
@@ -322,7 +323,12 @@ export function renderNoScriptSummary({ identity, tr }) {
     .map((p) => `<a href="${escapeHtml(p.github)}">${escapeHtml(p.name)}</a>`)
     .join(" · ");
   const certCount = (tr.certificates?.items || []).length;
-  return `<noscript><article><h2>${escapeHtml(identity.name)} (${escapeHtml(identity.handle)})</h2><p>${escapeHtml(tr.hero.role)} — ${escapeHtml(tr.hero.location)}. DPÜ Bilgisayar Programcılığı (3.09 GPA), Anadolu Üni. YBS, Data Destek Yazılım Stajyeri. ${certCount} doğrulanmış sertifika.</p><p>Projeler: ${projects}</p><p><a href="${escapeHtml(identity.github)}">GitHub</a> · <a href="${escapeHtml(identity.linkedin)}">LinkedIn</a> · <a href="https://layellie.dev/llms.txt">llms.txt</a></p></article></noscript>`;
+  const activeRoles = (tr.about?.timeline || [])
+    .filter((item) => item?.active && item?.title)
+    .map((item) => item.title)
+    .join(" · ");
+  const roleSuffix = activeRoles ? ` ${escapeHtml(activeRoles)}.` : "";
+  return `<noscript><article><h2>${escapeHtml(identity.name)} (${escapeHtml(identity.handle)})</h2><p>${escapeHtml(tr.hero.role)} — ${escapeHtml(tr.hero.location)}.${roleSuffix} ${certCount} doğrulanmış sertifika.</p><p>Projeler: ${projects}</p><p><a href="${escapeHtml(identity.github)}">GitHub</a> · <a href="${escapeHtml(identity.linkedin)}">LinkedIn</a> · <a href="https://layellie.dev/llms.txt">llms.txt</a></p></article></noscript>`;
 }
 
 /**
