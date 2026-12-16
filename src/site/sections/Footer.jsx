@@ -10,6 +10,7 @@ import { fetchWorkerHealth } from "../../presence/systemStatus.js";
 import { useLang } from "../context/LangContext.jsx";
 import { useNearViewport } from "../hooks/useViewport.js";
 import { NAV_ACTION_INDICATOR, SITE_BUILD, WRAP, isAutomatedBrowser } from "../lib/browser.js";
+import { showToast } from "../lib/toast.js";
 import { SpriteIcon } from "../components/UiPrimitives.jsx";
 
 const ANALYTICS_TOGGLE_TEXT = {
@@ -35,6 +36,15 @@ function AnalyticsToggle() {
     const next = !enabled;
     setAnalyticsOptOut(!next);
     setEnabled(next);
+    showToast(
+      next
+        ? lang === "tr"
+          ? "Anonim analitik açıldı"
+          : "Anonymous analytics enabled"
+        : lang === "tr"
+          ? "Anonim analitik kapatıldı"
+          : "Anonymous analytics disabled",
+    );
     // Opting back in mints a fresh daily identity and counts today's visit.
     if (next) void recordPortfolioVisit();
   };

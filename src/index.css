@@ -1183,3 +1183,51 @@ dialog::backdrop {
     transition-duration: 0.1s;
   }
 }
+
+/* Canlı alt-orta Toast bildirimi (popover="manual" ile açık dialogların da üstünde) */
+.site-toast {
+  position: fixed;
+  inset: auto;
+  bottom: 1.5rem;
+  left: 50%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  z-index: 110;
+  transform: translate3d(-50%, 0, 0);
+  opacity: 1;
+  transition:
+    opacity 0.22s ease,
+    transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@starting-style {
+  .site-toast {
+    opacity: 0;
+    transform: translate3d(-50%, 10px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-toast {
+    transition: none;
+  }
+}
+
+/* Sertifika şeridi kenar yumuşatma maskeleri */
+.cert-mask-right {
+  mask-image: linear-gradient(to right, #000 0%, #000 92%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 92%, transparent 100%);
+}
+
+.cert-mask-left {
+  mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 100%);
+}
+
+.cert-mask-both {
+  mask-image: linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%);
+}

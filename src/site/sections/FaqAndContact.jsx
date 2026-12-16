@@ -4,6 +4,7 @@ import { resolveFaqContent } from "../../content/faq.js";
 import { IDENTITY } from "../../content/publicContent.js";
 import { useLang } from "../context/LangContext.jsx";
 import { WRAP, openMailto } from "../lib/browser.js";
+import { showToast } from "../lib/toast.js";
 import {
   MagneticButton,
   ObfuscatedEmail,
@@ -50,11 +51,13 @@ export function FaqSection() {
 }
 
 function CopyEmail({ email }) {
+  const { lang } = useLang();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(email);
       setCopied(true);
+      showToast(lang === "tr" ? `${email} kopyalandı` : `Copied ${email}`);
       setTimeout(() => setCopied(false), 1800);
     } catch {
       /* pano erişimi reddedilirse sessizce geç */

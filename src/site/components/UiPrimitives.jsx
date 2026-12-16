@@ -9,6 +9,7 @@ import {
   useTilt,
 } from "../hooks/useInteractiveEffects.js";
 import { prefersReducedMotion } from "../lib/mediaPreferences.js";
+import { TOAST_EVENT } from "../lib/toast.js";
 
 /* ================================================================== */
 /*  Tekrarlayan SVG ikonları için tek sprite (DOM node tasarrufu)      */
@@ -391,6 +392,72 @@ export function BackToTop() {
       </svg>
       <ArrowDown className="relative h-4 w-4 rotate-180" />
     </button>
+  );
+}
+
+export function ToastHost() {
+  const [toast, setToast] = useState(null);
+  const hostRef = useRef(null);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    const onToast = (event) => {
+      const message = event?.detail?.message;
+      if (!message) return;
+      const duration = Number(event?.detail?.duration) || 2400;
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      setToast({ id: Date.now(), message });
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        const el = hostRef.current;
+        if (el && typeof el.hidePopover === "function") {
+          try {
+            if (el.matches(":popover-open")) el.hidePopover();
+          } catch {
+            /* popover zaten kapalıysa geç */
+          }
+        }
+        setToast(null);
+      }, duration);
+    };
+
+    window.addEventListener(TOAST_EVENT, onToast);
+    return () => {
+      window.removeEventListener(TOAST_EVENT, onToast);
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!toast || !el || typeof el.showPopover !== "function") return;
+    // Açık <dialog> modallarının üstünde görünmek için Top Layer'ın en üstüne çıkar.
+    try {
+      if (el.matches(":popover-open")) el.hidePopover();
+      el.showPopover();
+    } catch {
+      /* tarayıcı popover API kısıtı */
+    }
+  }, [toast]);
+
+  if (!toast) return null;
+
+  return (
+    <div
+      ref={hostRef}
+      popover="manual"
+      role="status"
+      aria-live="polite"
+      data-site-toast=""
+      className="site-toast pointer-events-none"
+    >
+      <div className="inline-flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-full border border-accent/45 bg-[#0c0c0f]/95 px-4 py-2.5 text-xs font-medium text-ink shadow-[0_18px_40px_-14px_rgba(0,0,0,0.92)] backdrop-blur-md">
+        <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
+          <SpriteIcon id="check" className="h-3 w-3" />
+        </span>
+        <span className="truncate">{toast.message}</span>
+      </div>
+    </div>
   );
 }
 

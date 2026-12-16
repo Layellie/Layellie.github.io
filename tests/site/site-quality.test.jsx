@@ -3,7 +3,7 @@ import { access } from "node:fs/promises";
 import path from "node:path";
 import { StrictMode, useRef } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "../../src/App.jsx";
 import LegacyProjectVisual from "../../src/components/LegacyProjectVisuals.jsx";
 import { portfolioFiles } from "../../src/content/loadContent.js";
@@ -477,5 +477,97 @@ describe("interactive project visuals and view transitions", () => {
 
     const terminalSection = container.querySelector("#terminal");
     expect(terminalSection.querySelector('a[href="https://github.com/Layellie"]')).toBeTruthy();
+  });
+
+  it("searches projects, skills, and certificates in Cmd+K and opens certificate modal or shows toast on email copy", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const { container } = render(<App />);
+
+    // Open Cmd+K palette via Ctrl+K
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const searchInput = await screen.findByPlaceholderText(/Komut ara/i);
+
+    // Search for a skill ("C++")
+    fireEvent.change(searchInput, { target: { value: "C++" } });
+    expect(screen.getAllByText(/Yetenek/i).length).toBeGreaterThanOrEqual(1);
+
+    // Search for an IBM certificate and click it -> opens certificate preview dialog
+    const cmdDialog = searchInput.closest("dialog");
+    fireEvent.change(searchInput, { target: { value: "AI4Future" } });
+    const certHit = within(cmdDialog).getByRole("button", { name: /AI4Future/i });
+    fireEvent.click(certHit);
+
+    const certDialog = await screen.findByRole("dialog");
+    expect(certDialog.getAttribute("data-cert-preview-modal")).toBe("");
+
+    // Copy credential ID inside modal -> shows live toast
+    fireEvent.click(screen.getByRole("button", { name: "Kopyala" }));
+    await waitFor(() => {
+      const toast = container.querySelector("[data-site-toast]");
+      expect(toast).toBeTruthy();
+      expect(toast.textContent).toContain("Doğrulama kodu kopyalandı");
+    });
+
+    // Close cert modal, reopen Cmd+K, copy email -> shows email toast
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(container.querySelector("[data-cert-preview-modal]")).toBeNull());
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const input2 = await screen.findByPlaceholderText(/Komut ara/i);
+    const cmdDialog2 = input2.closest("dialog");
+    fireEvent.change(input2, { target: { value: "sametkasmer16" } });
+    fireEvent.click(within(cmdDialog2).getByRole("button", { name: /sametkasmer16@gmail\.com/i }));
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("sametkasmer16@gmail.com");
+      const toast = container.querySelector("[data-site-toast]");
+      expect(toast).toBeTruthy();
+      expect(toast.textContent).toContain("kopyalandı");
+    });
+
+    // Toggle footer analytics switch -> shows analytics toast
+    const toggle = screen.getByRole("switch", { name: /Anonim analitik/i });
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      const toast = container.querySelector("[data-site-toast]");
+      expect(toast?.textContent).toContain("Anonim analitik kapatıldı");
+    });
+  });
+
+  it("updates certificate edge mask and progress bar on horizontal scroll and suppresses click after mouse drag", () => {
+    const { container } = render(<App />);
+    const scroller = container.querySelector("[data-cert-scroller]");
+    expect(scroller).toBeTruthy();
+
+    Object.defineProperty(scroller, "scrollWidth", { value: 2400, configurable: true });
+    Object.defineProperty(scroller, "clientWidth", { value: 800, configurable: true });
+    scroller.scrollLeft = 0;
+
+    fireEvent.scroll(scroller);
+    expect(scroller.className).toContain("cert-mask-right");
+    expect(container.querySelector("[data-cert-progress]")).toBeTruthy();
+
+    scroller.scrollLeft = 600;
+    fireEvent.scroll(scroller);
+    expect(scroller.className).toContain("cert-mask-both");
+
+    scroller.scrollLeft = 1600;
+    fireEvent.scroll(scroller);
+    expect(scroller.className).toContain("cert-mask-left");
+
+    // Drag with mouse > 6px should scroll and prevent trailing card click from opening modal
+    fireEvent.pointerDown(scroller, { pointerType: "mouse", button: 0, clientX: 500, pointerId: 1 });
+    fireEvent.pointerMove(scroller, { pointerType: "mouse", clientX: 380, pointerId: 1 });
+    expect(scroller.scrollLeft).toBe(1720);
+    fireEvent.pointerUp(scroller, { pointerType: "mouse", pointerId: 1 });
+
+    const firstCard = container.querySelector("[data-cert-code]");
+    fireEvent.click(firstCard);
+    expect(container.querySelector("[data-cert-preview-modal]")).toBeNull();
   });
 });

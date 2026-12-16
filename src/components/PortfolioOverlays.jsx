@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
+  Award,
   ChevronRight,
+  Code2,
   Copy,
   FileText,
+  FolderGit2,
   Github,
   Languages,
   Linkedin,
@@ -13,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useModalDialog } from "../site/hooks/useModalDialog.js";
+import { showToast } from "../site/lib/toast.js";
 
 function SpriteIcon({ id, className = "h-4 w-4" }) {
   return (
@@ -37,6 +41,28 @@ function ObfuscatedEmail({ email, className = "" }) {
 function openMailto(email) {
   if (typeof window === "undefined" || !email) return;
   window.location.href = ["mail", "to:", email].join("");
+}
+
+function normalizeSearch(value) {
+  return String(value || "").toLocaleLowerCase("tr-TR");
+}
+
+function escapeAttr(value) {
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+    return CSS.escape(String(value));
+  }
+  return String(value).replace(/["\\]/g, "\\$&");
+}
+
+function jumpAndPulse(selector) {
+  if (typeof document === "undefined") return;
+  const el = document.querySelector(selector);
+  if (!el) return;
+  el.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  el.classList.remove("crosslink-pulse");
+  void el.offsetWidth;
+  el.classList.add("crosslink-pulse");
+  window.setTimeout(() => el.classList.remove("crosslink-pulse"), 2300);
 }
 
 export function CommandPaletteOverlay({
@@ -66,15 +92,19 @@ export function CommandPaletteOverlay({
       label: t.nav[n.key],
       hint: t.cmd.goto,
       icon: ChevronRight,
+      defaultVisible: true,
+      searchText: `${t.nav[n.key]} ${n.key}`,
       action: go(n.href),
     }));
-    return [
-      ...sections,
+
+    const quickActions = [
       {
         id: "summary",
         label: lang === "tr" ? "30 Saniyelik Özet (İK / TL;DR)" : "30-Second Overview (TL;DR)",
         hint: t.cmd.open,
         icon: FileText,
+        defaultVisible: true,
+        searchText: "özet summary cv tl;dr tldr resume",
         action: () => window.dispatchEvent(new CustomEvent("toggle-summary")),
       },
       {
@@ -82,6 +112,8 @@ export function CommandPaletteOverlay({
         label: lang === "tr" ? "Switch to English" : "Türkçe'ye geç",
         hint: t.cmd.lang,
         icon: Languages,
+        defaultVisible: true,
+        searchText: "dil language english türkçe tr en",
         action: () => setLang(lang === "tr" ? "en" : "tr"),
       },
       {
@@ -89,13 +121,25 @@ export function CommandPaletteOverlay({
         label: identity.email,
         hint: t.cmd.copyEmail,
         icon: Copy,
-        action: () => navigator.clipboard?.writeText(identity.email),
+        defaultVisible: true,
+        searchText: `${identity.email} mail email e-posta copy kopyala`,
+        action: () => {
+          void navigator.clipboard?.writeText(identity.email).then(
+            () =>
+              showToast(
+                lang === "tr" ? `${identity.email} kopyalandı` : `Copied ${identity.email}`,
+              ),
+            () => {},
+          );
+        },
       },
       {
         id: "github",
         label: `GitHub · @${identity.githubUser}`,
         hint: t.cmd.open,
         icon: Github,
+        defaultVisible: true,
+        searchText: `github ${identity.githubUser} repo`,
         action: () => window.open(identity.github, "_blank", "noopener"),
       },
       {
@@ -103,6 +147,8 @@ export function CommandPaletteOverlay({
         label: "LinkedIn",
         hint: t.cmd.open,
         icon: Linkedin,
+        defaultVisible: true,
+        searchText: "linkedin profil profile",
         action: () => window.open(identity.linkedin, "_blank", "noopener"),
       },
       {
@@ -110,6 +156,8 @@ export function CommandPaletteOverlay({
         label: `${t.nav.login} · /admin/`,
         hint: t.cmd.open,
         icon: LogIn,
+        defaultVisible: true,
+        searchText: "admin login giriş panel cms",
         action: () => window.location.assign("/admin/"),
       },
       {
@@ -117,18 +165,72 @@ export function CommandPaletteOverlay({
         label: t.cmd.toTop,
         hint: "",
         icon: ArrowUpRight,
+        defaultVisible: true,
+        searchText: "başa dön yukarı top",
         action: () => window.scrollTo({ top: 0, behavior: "smooth" }),
       },
     ];
+
+    const projectLabel = lang === "tr" ? "Proje" : "Project";
+    const projects = (t.projects?.items || []).map((proj) => ({
+      id: `project-${proj.id}`,
+      label: proj.name,
+      subtitle: (proj.stack || []).slice(0, 4).join(" · "),
+      hint: projectLabel,
+      icon: FolderGit2,
+      defaultVisible: true,
+      searchText: `${proj.name} ${proj.id} ${proj.type || ""} ${(proj.stack || []).join(" ")} ${proj.description || ""}`,
+      action: () => jumpAndPulse(`[data-project-id="${escapeAttr(proj.id)}"]`),
+    }));
+
+    const skillLabel = lang === "tr" ? "Yetenek" : "Skill";
+    const focusSkills = (t.skills?.focus || []).map((f) => ({
+      id: `focus-${f.title}`,
+      label: f.title,
+      subtitle: (f.tags || []).join(" · "),
+      hint: skillLabel,
+      icon: Code2,
+      defaultVisible: false,
+      searchText: `${f.title} ${f.desc || ""} ${(f.tags || []).join(" ")}`,
+      action: () => jumpAndPulse(`[data-skill-name="${escapeAttr(f.title)}"]`),
+    }));
+
+    const langSkills = (t.skills?.languages || []).map((l) => ({
+      id: `skill-${l.name}`,
+      label: l.name,
+      subtitle: l.note,
+      hint: skillLabel,
+      icon: Code2,
+      defaultVisible: false,
+      searchText: `${l.name} ${l.note || ""}`,
+      action: () => jumpAndPulse(`[data-skill-name="${escapeAttr(l.name)}"]`),
+    }));
+
+    const certLabel = lang === "tr" ? "Sertifika" : "Certificate";
+    const certs = (t.certificates?.items || []).map((cert) => ({
+      id: `cert-${cert.code}`,
+      label: cert.title,
+      subtitle: `${cert.issuer} · ${cert.skill}`,
+      hint: certLabel,
+      icon: Award,
+      defaultVisible: false,
+      searchText: `${cert.title} ${cert.issuer} ${cert.skill} ${cert.code} ${cert.date}`,
+      action: () =>
+        window.dispatchEvent(new CustomEvent("open-cert-preview", { detail: { code: cert.code } })),
+    }));
+
+    return [...sections, ...quickActions, ...projects, ...focusSkills, ...langSkills, ...certs];
   }, [t, lang, setLang, navKeys, identity]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return commands;
+    const q = normalizeSearch(query.trim());
+    if (!q) return commands.filter((c) => c.defaultVisible);
     return commands.filter(
       (c) =>
-        c.label.toLowerCase().includes(q) ||
-        (c.hint || "").toLowerCase().includes(q),
+        normalizeSearch(c.label).includes(q) ||
+        normalizeSearch(c.subtitle).includes(q) ||
+        normalizeSearch(c.hint).includes(q) ||
+        normalizeSearch(c.searchText).includes(q),
     );
   }, [commands, query]);
 
@@ -138,7 +240,7 @@ export function CommandPaletteOverlay({
 
   useEffect(() => setIndex(0), [query]);
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: "nearest" });
+    activeRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [index]);
 
   const run = (cmd) => {
@@ -182,7 +284,7 @@ export function CommandPaletteOverlay({
           ESC
         </kbd>
       </div>
-      <div className="max-h-[320px] overflow-y-auto p-2">
+      <div className="max-h-[380px] overflow-y-auto p-2">
         {filtered.length === 0 ? (
           <div className="px-3 py-8 text-center text-sm text-faint">{t.cmd.empty}</div>
         ) : (
@@ -200,9 +302,16 @@ export function CommandPaletteOverlay({
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0 text-accent" />
-                <span className="truncate">{cmd.label}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{cmd.label}</span>
+                  {cmd.subtitle && (
+                    <span className="block truncate font-mono text-[11px] text-faint">
+                      {cmd.subtitle}
+                    </span>
+                  )}
+                </span>
                 {cmd.hint && (
-                  <span className="ml-auto shrink-0 text-[11px] uppercase tracking-wider text-faint">
+                  <span className="ml-auto shrink-0 rounded-full border border-line/80 bg-canvas/40 px-2 py-0.5 text-[10px] uppercase tracking-wider text-faint">
                     {cmd.hint}
                   </span>
                 )}
@@ -210,6 +319,14 @@ export function CommandPaletteOverlay({
             );
           })
         )}
+      </div>
+      <div className="flex items-center justify-between gap-2 border-t border-line bg-elevated/40 px-4 py-2 font-mono text-[10px] text-faint">
+        <span>
+          {lang === "tr"
+            ? `Proje, yetenek ve ${t.certificates?.items?.length || 14} sertifikada ara`
+            : `Search projects, skills & ${t.certificates?.items?.length || 14} certificates`}
+        </span>
+        <span>↑↓ · Enter</span>
       </div>
     </dialog>
   );
@@ -261,6 +378,7 @@ export function QuickSummaryOverlay({ t, lang, identity, onClose, returnFocusRef
     try {
       await navigator.clipboard.writeText(identity.email);
       setCopied(true);
+      showToast(lang === "tr" ? `${identity.email} kopyalandı` : `Copied ${identity.email}`);
       setTimeout(() => setCopied(false), 1800);
     } catch {
       /* pano reddedilirse geç */
