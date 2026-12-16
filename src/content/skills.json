@@ -88,6 +88,60 @@
       }
     },
     {
+      "id": "skill-react",
+      "shared": {
+        "icon": "Layers",
+        "certified": false,
+        "width": "normal"
+      },
+      "tr": {
+        "name": "React",
+        "description": "SPA · Vite · Modern UI",
+        "tags": []
+      },
+      "en": {
+        "name": "React",
+        "description": "SPA · Vite · Modern UI",
+        "tags": []
+      }
+    },
+    {
+      "id": "skill-node-js",
+      "shared": {
+        "icon": "Network",
+        "certified": false,
+        "width": "normal"
+      },
+      "tr": {
+        "name": "Node.js",
+        "description": "Express · API · Runtime",
+        "tags": []
+      },
+      "en": {
+        "name": "Node.js",
+        "description": "Express · API · Runtime",
+        "tags": []
+      }
+    },
+    {
+      "id": "skill-tailwind-css",
+      "shared": {
+        "icon": "Palette",
+        "certified": false,
+        "width": "normal"
+      },
+      "tr": {
+        "name": "Tailwind CSS",
+        "description": "v4 · Tasarım Sistemleri",
+        "tags": []
+      },
+      "en": {
+        "name": "Tailwind CSS",
+        "description": "v4 · Design Systems",
+        "tags": []
+      }
+    },
+    {
       "id": "sql",
       "shared": {
         "icon": "Database",
@@ -126,7 +180,7 @@
     {
       "id": "skill-css3",
       "shared": {
-        "icon": "Palette",
+        "icon": "Sparkles",
         "certified": false,
         "width": "normal"
       },
@@ -142,20 +196,38 @@
       }
     },
     {
-      "id": "skill-node-js",
+      "id": "skill-cloudflare-workers",
       "shared": {
-        "icon": "Network",
+        "icon": "Zap",
         "certified": false,
         "width": "normal"
       },
       "tr": {
-        "name": "Node.js",
-        "description": "Express · API · Runtime",
+        "name": "Cloudflare Workers",
+        "description": "Edge API · Durable Objects",
         "tags": []
       },
       "en": {
-        "name": "Node.js",
-        "description": "Express · API · Runtime",
+        "name": "Cloudflare Workers",
+        "description": "Edge API · Durable Objects",
+        "tags": []
+      }
+    },
+    {
+      "id": "skill-docker",
+      "shared": {
+        "icon": "Boxes",
+        "certified": false,
+        "width": "normal"
+      },
+      "tr": {
+        "name": "Docker",
+        "description": "Konteyner · Dağıtım",
+        "tags": []
+      },
+      "en": {
+        "name": "Docker",
+        "description": "Containers · Deployment",
         "tags": []
       }
     },
@@ -168,7 +240,7 @@
       },
       "tr": {
         "name": "Siber Güvenlik",
-        "description": "Veri Gizliliği  · Veri Güvenliği  · Tehlikeler",
+        "description": "Veri Gizliliği · Veri Güvenliği · Tehlikeler",
         "tags": []
       },
       "en": {
@@ -180,7 +252,7 @@
     {
       "id": "new-skill-4",
       "shared": {
-        "icon": "Info",
+        "icon": "Terminal",
         "certified": true,
         "width": "wide"
       },
@@ -331,18 +403,6 @@
           },
           "en": {
             "name": "Object-Oriented Programming (OOP)"
-          }
-        },
-        {
-          "id": "new-skill-2",
-          "shared": {
-            "certified": true
-          },
-          "tr": {
-            "name": "Siber Güvenlik"
-          },
-          "en": {
-            "name": "Cybersecurity"
           }
         },
         {

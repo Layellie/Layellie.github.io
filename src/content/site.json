@@ -44,18 +44,18 @@
     "marquee": [
       "C#",
       "C++",
-      "SQL",
-      "HTML5",
-      "CSS3",
-      "Laravel",
+      "React",
       "Node.js",
-      "Sistem Optimizasyonu",
-      "Donanım Geliştirme",
+      "Tailwind CSS",
+      "SQL",
+      "Cloudflare Workers",
+      "Docker",
       "WPF",
       ".NET 10",
       "WinRT",
-      "PHP",
-      "MySQL",
+      "Qt 6.8",
+      "Sistem Optimizasyonu",
+      "Teknik SEO",
       "Yapay Zeka"
     ],
     "about": {
@@ -79,15 +79,23 @@
       "paragraphs": [
         "Kütahya Dumlupınar Üniversitesi Kütahya Teknik Bilimler Meslek Yüksekokulu'nda Bilgisayar Programcılığı eğitimimi tamamladım. Yazılım dünyasına olan tutkum; bir uygulamanın yalnızca arayüzüyle değil, arka planda sistemle nasıl konuştuğu, belleği nasıl yönettiği ve her milisaniyeyi nasıl kazandığıyla ilgilenmemle şekillendi. Bir problemi kökünden anlayıp çözümü mümkün olan en verimli yoldan kurmak benim için her zaman önceliklidir.",
         "C# ve C++ ile masaüstü uygulamaları; React ve Node.js ile web tarafında çözümler geliştiriyorum. Özellikle C++ ve C# ile uygulama geliştirmeyi, sıfırdan bir mimari kurup onu adım adım optimize etmeyi çok seviyorum. Açık kaynak araçlar üreterek performans, optimizasyon ve donanım seviyesindeki problemlere pratik ve ölçülebilir çözümler bulmak beni motive ediyor.",
-        "Sürekli öğrenmeyi bir disiplin olarak benimsedim. BTK Akademi'de tamamladığım eğitimlerle C#, C++, veri tabanı, nesne yönelimli programlama ve üretken yapay zekâ alanlarında doğrulanmış sertifikalar aldım; Bilgisayar Programcılığı bölümünü 3.09 genel not ortalamasıyla bitirdim ve DGS ile kazandığım Anadolu Üniversitesi Açıköğretim Fakültesi Yönetim Bilişim Sistemleri bölümünde eğitimime devam ediyorum."
+        "Sürekli öğrenmeyi bir disiplin olarak benimsedim. BTK Akademi, Kodluyoruz ve IBM SkillsBuild üzerinden C#, C++, veri tabanı, nesne yönelimli programlama, siber güvenlik ve üretken yapay zekâ alanlarında 14 doğrulanmış sertifika aldım. Bilgisayar Programcılığı bölümünü 3.09 genel not ortalamasıyla bitirdim; DGS ile kazandığım Anadolu Üniversitesi AÖF Yönetim Bilişim Sistemleri lisansına devam ederken Admongrel'de yarı zamanlı SEO & Web Developer olarak çalışıyorum."
       ],
       "facts": [
+        {
+          "label": "Güncel Rol",
+          "value": "Admongrel · SEO & Web Developer"
+        },
+        {
+          "label": "Odak",
+          "value": "Full-Stack & Sistem Geliştirme"
+        },
         {
           "label": "Okul (Lisans)",
           "value": "Anadolu Üniversitesi Açıköğretim Fakültesi"
         },
         {
-          "label": "Eğitim",
+          "label": "Bölüm",
           "value": "Yönetim Bilişim Sistemleri"
         },
         {
@@ -105,10 +113,6 @@
         {
           "label": "Konum",
           "value": "Bursa, Türkiye"
-        },
-        {
-          "label": "Odak",
-          "value": "Junior Full-Stack Developer"
         }
       ],
       "timelineHeading": "Deneyim, Eğitim & Sertifika Yolculuğu",
@@ -168,7 +172,7 @@
     "certificates": {
       "index": "04",
       "title": "Sertifikalar",
-      "kicker": "BTK Akademi · doğrulanmış eğitimler ve eşleşen yetenekler",
+      "kicker": "BTK Akademi, Kodluyoruz & IBM SkillsBuild · doğrulanmış eğitimler",
       "verified": "Doğrulandı",
       "validates": "Doğruladığı yetenek",
       "view": "Görüntüle",
@@ -195,7 +199,7 @@
       }
     },
     "contact": {
-      "index": "06",
+      "index": "07",
       "label": "İletişim",
       "big": [
         "Birlikte",
@@ -311,18 +315,18 @@
     "marquee": [
       "C#",
       "C++",
-      "SQL",
-      "HTML5",
-      "CSS3",
-      "Laravel",
+      "React",
       "Node.js",
-      "System Optimization",
-      "Hardware Dev",
+      "Tailwind CSS",
+      "SQL",
+      "Cloudflare Workers",
+      "Docker",
       "WPF",
       ".NET 10",
       "WinRT",
-      "PHP",
-      "MySQL",
+      "Qt 6.8",
+      "System Optimization",
+      "Technical SEO",
       "AI"
     ],
     "about": {
@@ -346,16 +350,24 @@
       "paragraphs": [
         "I completed my Computer Programming degree at Kütahya Dumlupınar University's Vocational School of Technical Sciences. My passion for software grew from caring about more than a UI — how a program talks to the system underneath, manages memory and squeezes out every millisecond. Understanding a problem at its root and building the solution in the most efficient way possible is always my priority.",
         "I build desktop applications with C# and C++, and web solutions with React and Node.js. I especially love developing applications with C++ and C# — designing an architecture from scratch and optimizing it step by step. Shipping open-source tools that solve performance, optimization and hardware-level problems in practical, measurable ways is what truly drives me.",
-        "I treat learning as an ongoing discipline: through BTK Akademi I've earned verified certificates in C#, C++, databases, object-oriented programming and generative AI. I graduated from the Computer Programming program with a 3.09 GPA and am now continuing my studies in Management Information Systems at Anadolu University's Open Education Faculty."
+        "I treat learning as an ongoing discipline: across BTK Akademi, Kodluyoruz, and IBM SkillsBuild, I have earned 14 verified certificates spanning C#, C++, databases, object-oriented programming, cybersecurity, and generative AI. I graduated from Computer Programming with a 3.09 GPA, am continuing my bachelor's degree in Management Information Systems at Anadolu University, and currently work part-time as an SEO & Web Developer at Admongrel."
       ],
       "facts": [
         {
-          "label": "Education",
-          "value": "Management Information Systems"
+          "label": "Current Role",
+          "value": "Admongrel · SEO & Web Developer"
+        },
+        {
+          "label": "Focus",
+          "value": "Full-Stack & Systems"
         },
         {
           "label": "School (Bachelor's)",
           "value": "Anadolu University, Open Education Faculty"
+        },
+        {
+          "label": "Major",
+          "value": "Management Information Systems"
         },
         {
           "label": "School (Associate)",
@@ -372,10 +384,6 @@
         {
           "label": "Location",
           "value": "Bursa, Turkey"
-        },
-        {
-          "label": "Focus",
-          "value": "Full-Stack Developer"
         }
       ],
       "timelineHeading": "Experience, Education & Certification Timeline",
@@ -435,7 +443,7 @@
     "certificates": {
       "index": "04",
       "title": "Certificates",
-      "kicker": "BTK Akademi · verified training mapped to skills",
+      "kicker": "BTK Akademi, Kodluyoruz & IBM SkillsBuild · verified credentials",
       "verified": "Verified",
       "validates": "Validates",
       "view": "View",
@@ -462,7 +470,7 @@
       }
     },
     "contact": {
-      "index": "06",
+      "index": "07",
       "label": "Contact",
       "big": [
         "Let's",

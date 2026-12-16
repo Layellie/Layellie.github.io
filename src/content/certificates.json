@@ -28,7 +28,7 @@
         "code": "74428173705319",
         "icon": "Award",
         "file": "/media/certificates/new-certificate-5/0P9kYsSDCnKGREjS.pdf",
-        "relatedSkillId": "new-skill-2"
+        "relatedSkillId": "new-skill"
       },
       "tr": {
         "title": "CyberStart 2.0 (Temel Seviye)",
@@ -68,7 +68,7 @@
         "code": "41952ce4-30bd-498f-b2c6-51b9a080d30e",
         "icon": "Award",
         "file": "/media/certificates/new-certificate-3/oadvGriKIPpOpUZ4.pdf",
-        "relatedSkillId": "new-skill-2"
+        "relatedSkillId": "new-skill"
       },
       "tr": {
         "title": "Siber Güvenlik Temelleri",
@@ -148,7 +148,7 @@
         "code": "NowfnZZ6vA",
         "icon": "Award",
         "file": "/media/certificates/new-certificate-2/hHnFV_CCfBn-qV8L.pdf",
-        "relatedSkillId": null
+        "relatedSkillId": "new-skill-4"
       },
       "tr": {
         "title": "Git ve GitHub",

@@ -54,14 +54,14 @@ describe("README admin backend showcase", () => {
       );
     }
     for (const label of [
-      "Portfolio Owner",
-      "Admin UI",
+      "Owner",
+      "Admin SPA",
       "Cloudflare Worker",
       "GitHub App",
-      "GitHub Repository",
+      "GitHub Repo",
       "GitHub Actions",
       "GitHub Pages",
-      "Public Portfolio",
+      "layellie.dev",
     ]) {
       expect(mermaid).toContain(`[${label}]`);
     }
