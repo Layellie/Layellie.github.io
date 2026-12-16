@@ -65,7 +65,7 @@ function CertificatePreviewDialog({ cert, labels, lang, onClose, returnFocusRef 
       closedby="any"
       data-cert-preview-modal=""
       aria-labelledby="cert-preview-title"
-      className="site-dialog surface-card m-auto w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-3xl border border-line bg-surface p-0 text-ink shadow-2xl shadow-black/80 open:flex"
+      className="site-dialog m-auto w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-3xl border border-line bg-surface p-0 text-ink shadow-2xl shadow-black/80 open:flex"
     >
       <div className="flex items-center justify-between gap-3 border-b border-line bg-elevated/60 px-6 py-4">
         <div className="flex items-center gap-3">
@@ -172,7 +172,7 @@ function CertificatePreviewDialog({ cert, labels, lang, onClose, returnFocusRef 
 export function CertificateCard({ cert, labels, onSelect }) {
   const spriteId = CERT_SPRITE_ICONS[cert.icon];
   const cardClass =
-    "surface-card group flex h-full w-full flex-1 flex-col rounded-2xl border border-line bg-surface/40 p-7 text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#34343c] hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
+    "group flex h-full w-full flex-1 flex-col rounded-2xl border border-line bg-surface/40 p-7 text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#34343c] hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
 
   const content = (
     <>

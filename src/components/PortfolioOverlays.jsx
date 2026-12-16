@@ -164,7 +164,7 @@ export function CommandPaletteOverlay({
       ref={dialogRef}
       closedby="any"
       aria-label={t.cmd.placeholder}
-      className="site-dialog surface-card mx-auto mt-[12vh] mb-auto w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl shadow-black/50"
+      className="site-dialog mx-auto mt-[12vh] mb-auto w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl shadow-black/50"
     >
       <div className="flex items-center gap-3 border-b border-line px-4">
         <Search className="h-4 w-4 shrink-0 text-faint" />
@@ -273,7 +273,7 @@ export function QuickSummaryOverlay({ t, lang, identity, onClose, returnFocusRef
       closedby="any"
       data-summary-modal=""
       aria-labelledby="quick-summary-title"
-      className="site-dialog surface-card m-auto max-h-[88vh] w-[calc(100%-2rem)] max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-surface p-0 text-ink shadow-2xl shadow-black/80 open:flex"
+      className="site-dialog m-auto max-h-[88vh] w-[calc(100%-2rem)] max-w-3xl flex-col overflow-hidden rounded-3xl border border-line bg-surface p-0 text-ink shadow-2xl shadow-black/80 open:flex"
     >
       <div data-summary-card="" className="flex max-h-[88vh] w-full flex-col overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-elevated/60 px-6 py-4">

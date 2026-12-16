@@ -69,7 +69,7 @@ function FeatureCard({ item, interactive, active, onSelect }) {
       type={interactive ? "button" : undefined}
       onClick={interactive ? onSelect : undefined}
       aria-pressed={interactive ? active : undefined}
-      className={`surface-card group relative block h-full w-full overflow-hidden rounded-2xl border bg-surface/50 p-8 text-left transition-colors duration-300 ${
+      className={`group relative block h-full w-full overflow-hidden rounded-2xl border bg-surface/50 p-8 text-left transition-colors duration-300 ${
         active
           ? "border-accent/60 bg-surface"
           : interactive
@@ -107,12 +107,12 @@ function SkillTile({ item, certifiedLabel, interactive, active, onSelect }) {
       onClick={interactive ? onSelect : undefined}
       aria-pressed={interactive ? active : undefined}
       data-spotlight-item=""
-      className={`spotlight-card surface-card group flex h-full w-full flex-col overflow-hidden rounded-2xl border bg-[#0c0c0f] p-6 text-left transition-[transform,border-color,background-color] duration-300 hover:-translate-y-0.5 ${
+      className={`spotlight-card group flex h-full w-full flex-col overflow-hidden rounded-2xl border bg-[#0c0c0f] p-6 text-left transition-[transform,border-color,background-color] duration-300 hover:-translate-y-0.5 ${
         interactive ? "cursor-pointer" : ""
       } ${
         active
           ? "border-accent/60 bg-surface ring-1 ring-accent/50"
-          : "border-line hover:bg-[#101014]"
+          : "border-line"
       }`}
     >
       <div className="relative z-10 flex h-full flex-col">
@@ -330,7 +330,7 @@ export function Skills() {
       </SpotlightGroup>
 
       <Reveal delay={0.08}>
-        <SpotlightCard className="surface-card mt-5 overflow-hidden rounded-2xl border border-line bg-surface/40 p-6 md:p-8">
+        <SpotlightCard className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface/40 p-6 md:p-8">
           <div className="relative z-10">
             <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-faint">
               <Sparkles className="h-3.5 w-3.5" /> {s.moreLabel}

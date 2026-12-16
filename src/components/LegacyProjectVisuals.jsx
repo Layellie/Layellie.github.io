@@ -84,7 +84,7 @@ function ClipboardMock({ m, lang = "tr" }) {
   };
 
   return (
-    <div className="surface-card relative w-full rounded-2xl border border-line bg-elevated/90 shadow-2xl shadow-black/40">
+    <div className="relative w-full rounded-2xl border border-line bg-elevated/90 shadow-2xl shadow-black/40">
       <div className="flex items-center gap-3 border-b border-line px-5 py-4">
         <WindowDots />
         <div className="ml-2 inline-flex items-center gap-2 text-xs text-muted">
@@ -213,7 +213,7 @@ function TimerMock({ m, lang = "tr" }) {
       : "Purge";
 
   return (
-    <div className="surface-card relative w-full rounded-2xl border border-line bg-elevated/90 shadow-2xl shadow-black/40">
+    <div className="relative w-full rounded-2xl border border-line bg-elevated/90 shadow-2xl shadow-black/40">
       <div className="flex items-center gap-3 border-b border-line px-5 py-4">
         <WindowDots />
         <div className="ml-2 inline-flex items-center gap-2 text-xs text-muted">
@@ -359,7 +359,7 @@ function EyeHealthMock({ m, lang = "tr" }) {
   const progressDeg = Math.round((remaining / EYE_TOTAL_SECONDS) * 360);
 
   return (
-    <div className="surface-card relative w-full overflow-hidden rounded-2xl border border-line bg-elevated/90 shadow-2xl shadow-black/40">
+    <div className="relative w-full overflow-hidden rounded-2xl border border-line bg-elevated/90 shadow-2xl shadow-black/40">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-40 opacity-70"

@@ -122,7 +122,7 @@ function GithubStats({ stats }) {
   return (
     <Reveal>
       <TiltCard maxTilt={4} className="mt-16 rounded-2xl">
-        <div className="surface-card grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-line bg-line">
+        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-line bg-line">
           {cards.map((c) => (
             <a
               key={c.label}
@@ -291,7 +291,7 @@ function ContributionGraph() {
 
   return (
     <Reveal>
-      <SpotlightCard className="surface-card mt-5 overflow-hidden rounded-2xl border border-line bg-surface/40 p-6 md:p-8">
+      <SpotlightCard className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface/40 p-6 md:p-8">
         <div ref={containerRef} className="relative z-10">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2 uppercase tracking-wider text-faint">
@@ -408,7 +408,7 @@ function RepoCard({ repo, noDesc }) {
       href={repo.html_url}
       target="_blank"
       rel="noreferrer"
-      className="surface-card group flex h-full flex-col rounded-2xl border border-line bg-surface/40 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-[#34343c] hover:bg-surface"
+      className="group flex h-full flex-col rounded-2xl border border-line bg-surface/40 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-[#34343c] hover:bg-surface"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2 font-medium">
@@ -503,7 +503,7 @@ function ProjectCard({
       <TiltCard maxTilt={3} className="rounded-3xl">
         <article
           data-project-id={project.id}
-          className="surface-card group grid grid-cols-1 items-center gap-8 rounded-3xl border border-line bg-surface/30 p-6 transition-colors duration-300 hover:border-[#33333a] md:p-8 lg:grid-cols-12 lg:gap-12 lg:p-10"
+          className="group grid grid-cols-1 items-center gap-8 rounded-3xl border border-line bg-surface/30 p-6 transition-colors duration-300 hover:border-[#33333a] md:p-8 lg:grid-cols-12 lg:gap-12 lg:p-10"
         >
           <div className={`lg:col-span-6 ${reverse ? "lg:order-2" : ""}`}>
             <DeferredProjectVisual

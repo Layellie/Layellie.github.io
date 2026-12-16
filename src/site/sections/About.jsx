@@ -29,7 +29,7 @@ function TimelineItem({ item, side }) {
   return (
     <li
       ref={ref}
-      className={`tl-item surface-card ${side === "left" ? "tl-left" : "tl-right"} ${inView ? "is-inview " : ""}${
+      className={`tl-item ${side === "left" ? "tl-left" : "tl-right"} ${inView ? "is-inview " : ""}${
         item.active
           ? "tl-active border-accent/40 bg-gradient-to-br from-accent/[0.08] via-surface/80 to-surface/40 shadow-[0_18px_50px_-32px_rgba(214,255,63,0.4)]"
           : "border-line bg-surface/50 hover:border-accent/40 hover:bg-surface hover:shadow-[0_18px_45px_-30px_rgba(214,255,63,0.3)]"
@@ -82,7 +82,7 @@ export function About() {
         </div>
 
         <Reveal delay={0.08} y={20} className="lg:col-span-5">
-          <SpotlightGroup className="surface-card grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
+          <SpotlightGroup className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
             {a.facts.map((f) => (
               <div
                 key={f.label}
