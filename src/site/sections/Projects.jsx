@@ -208,7 +208,7 @@ function groupContributionsIntoWeeks(days) {
   return weeks;
 }
 
-function ContributionGraph() {
+function ContributionGraph({ latestPushedRepo = null }) {
   const { t, lang } = useLang();
   const containerRef = useRef(null);
   const near = useNearViewport(containerRef, "350px 0px");
@@ -277,6 +277,13 @@ function ContributionGraph() {
   }, [near]);
 
   const weeks = useMemo(() => (days ? groupContributionsIntoWeeks(days) : []), [days]);
+  const last7Days = useMemo(() => {
+    if (!Array.isArray(days) || !days.length) return 0;
+    return days.slice(-7).reduce((sum, item) => sum + (Number(item?.count) || 0), 0);
+  }, [days]);
+  const latestPushLabel = latestPushedRepo?.pushed_at
+    ? formatRelativePush(latestPushedRepo.pushed_at, lang)
+    : "";
 
   if (fallbackImg && !imgOk) return null;
 
@@ -287,79 +294,142 @@ function ContributionGraph() {
   const svgHeight = 7 * step - gap;
   const loadFallbackImg = fallbackImg && near && !isAutomatedBrowser();
 
+  const tooltipLeftPct = hovered
+    ? ((hovered.wIdx * step + cellSize / 2) / svgWidth) * 100
+    : 0;
+  const tooltipTopPct = hovered ? ((hovered.dIdx * step) / svgHeight) * 100 : 0;
+  const tooltipAlignClass = !hovered
+    ? ""
+    : hovered.wIdx < 5
+      ? "translate-x-0"
+      : hovered.wIdx > weeks.length - 6
+        ? "-translate-x-full"
+        : "-translate-x-1/2";
+
   return (
     <Reveal>
       <SpotlightCard className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface/40 p-6 md:p-8">
         <div ref={containerRef} className="relative z-10">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 uppercase tracking-wider text-faint">
-              <SpriteIcon id="github" className="h-3.5 w-3.5" /> {t.projects.contributions}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-2 uppercase tracking-wider text-faint">
+                <SpriteIcon id="github" className="h-3.5 w-3.5" /> {t.projects.contributions}
+              </div>
+              {latestPushedRepo && latestPushLabel && (
+                <a
+                  href={latestPushedRepo.html_url || IDENTITY.github}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-latest-push=""
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas/55 px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-muted transition-colors hover:border-accent/45 hover:text-ink"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent shadow-[0_0_8px_rgba(214,255,63,0.75)]"
+                  />
+                  <span>{lang === "tr" ? "Son push:" : "Latest push:"}</span>
+                  <span className="font-medium text-ink">{latestPushedRepo.name}</span>
+                  <span className="text-faint">· {latestPushLabel}</span>
+                </a>
+              )}
             </div>
             {days && (
               <div className="font-mono text-[11px] tabular-nums text-muted" aria-live="polite">
-                {hovered ? (
-                  <>
-                    <span className="text-accent">{hovered.count}</span>{" "}
-                    {lang === "tr" ? "katkı" : hovered.count === 1 ? "contribution" : "contributions"}{" "}
-                    · {formatContributionDate(hovered.date, lang)}
-                  </>
-                ) : (
-                  <>
-                    <span className="text-ink">{total.toLocaleString(lang === "tr" ? "tr-TR" : "en-US")}</span>{" "}
-                    {lang === "tr" ? "katkı · son 1 yıl" : "contributions · last year"}
-                  </>
-                )}
+                <span className="text-ink">
+                  {total.toLocaleString(lang === "tr" ? "tr-TR" : "en-US")}
+                </span>{" "}
+                {lang === "tr" ? "katkı · son 1 yıl" : "contributions · last year"}
+                <span className="mx-1.5 text-faint">·</span>
+                <span>{lang === "tr" ? "son 7 gün:" : "last 7d:"}</span>{" "}
+                <span className="text-accent">{last7Days}</span>
               </div>
             )}
           </div>
 
-          <div className="mt-5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div
+            className="mt-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            onMouseLeave={() => setHovered(null)}
+          >
             {days ? (
-              <svg
-                role="img"
-                aria-label={`${t.projects.contributions}: ${total}`}
-                viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-                className="h-[106px] w-full min-w-[680px]"
-                onMouseLeave={() => setHovered(null)}
-              >
-                {weeks.map((week, wIdx) =>
-                  week.map((day, dIdx) =>
-                    day ? (
-                      <rect
-                        key={day.date}
-                        x={wIdx * step}
-                        y={dIdx * step}
-                        width={cellSize}
-                        height={cellSize}
-                        rx="2.5"
-                        fill={HEATMAP_LEVELS[day.level]}
-                        className="cursor-pointer transition-opacity hover:opacity-80"
-                        onMouseEnter={() => setHovered(day)}
-                      >
-                        <title>
-                          {`${formatContributionDate(day.date, lang)}: ${day.count}`}
-                        </title>
-                      </rect>
-                    ) : null,
-                  ),
-                )}
-              </svg>
+              <div className="min-w-[680px] pt-11">
+                <div className="relative">
+                  {hovered && (
+                    <div
+                      role="tooltip"
+                      data-heatmap-tooltip=""
+                      style={{
+                        left: `${tooltipLeftPct.toFixed(2)}%`,
+                        top: `${tooltipTopPct.toFixed(2)}%`,
+                      }}
+                      className={`pointer-events-none absolute z-30 -mt-2 -translate-y-full whitespace-nowrap rounded-lg border border-accent/45 bg-[#0c0c0f]/95 px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-ink shadow-[0_12px_28px_-8px_rgba(0,0,0,0.92)] backdrop-blur-sm ${tooltipAlignClass}`}
+                    >
+                      <span className="font-semibold text-accent">{hovered.day.count}</span>{" "}
+                      <span className="text-ink">
+                        {lang === "tr"
+                          ? "katkı"
+                          : hovered.day.count === 1
+                            ? "contribution"
+                            : "contributions"}
+                      </span>
+                      <span className="mx-1.5 text-faint">·</span>
+                      <span className="text-muted">
+                        {formatContributionDate(hovered.day.date, lang)}
+                      </span>
+                    </div>
+                  )}
+
+                  <svg
+                    role="img"
+                    aria-label={`${t.projects.contributions}: ${total}`}
+                    viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+                    className="block h-auto w-full"
+                  >
+                    {weeks.map((week, wIdx) =>
+                      week.map((day, dIdx) => {
+                        if (!day) return null;
+                        const isActive = hovered?.day.date === day.date;
+                        return (
+                          <rect
+                            key={day.date}
+                            data-contrib-date={day.date}
+                            x={wIdx * step}
+                            y={dIdx * step}
+                            width={cellSize}
+                            height={cellSize}
+                            rx="2.5"
+                            fill={HEATMAP_LEVELS[day.level]}
+                            stroke={isActive ? "#d6ff3f" : "transparent"}
+                            strokeWidth={isActive ? 1.35 : 0}
+                            className="cursor-pointer transition-[stroke,opacity] duration-150"
+                            onMouseEnter={() => setHovered({ day, wIdx, dIdx })}
+                            onClick={() => setHovered({ day, wIdx, dIdx })}
+                          />
+                        );
+                      }),
+                    )}
+                  </svg>
+                </div>
+              </div>
             ) : loadFallbackImg ? (
-              <img
-                src={`https://ghchart.rshah.org/d6ff3f/${IDENTITY.githubUser}`}
-                alt={t.projects.contributions}
-                loading="lazy"
-                decoding="async"
-                width="720"
-                height="112"
-                onError={() => setImgOk(false)}
-                className="w-full min-w-[680px] opacity-90"
-              />
+              <div className="pt-4">
+                <img
+                  src={`https://ghchart.rshah.org/d6ff3f/${IDENTITY.githubUser}`}
+                  alt={t.projects.contributions}
+                  loading="lazy"
+                  decoding="async"
+                  width="720"
+                  height="112"
+                  onError={() => setImgOk(false)}
+                  className="w-full min-w-[680px] opacity-90"
+                />
+              </div>
             ) : (
-              <div
-                aria-hidden="true"
-                className="h-[106px] w-full min-w-[680px] rounded-xl bg-canvas/35"
-              />
+              <div className="pt-4">
+                <div
+                  aria-hidden="true"
+                  className="h-[106px] w-full min-w-[680px] rounded-xl bg-canvas/35"
+                />
+              </div>
             )}
           </div>
 
@@ -654,6 +724,20 @@ export function Projects() {
     () => new Map(repos.map((r) => [String(r.name || "").toLowerCase(), r])),
     [repos],
   );
+  const latestPushedRepo = useMemo(() => {
+    if (!Array.isArray(repos) || !repos.length) return null;
+    let latest = null;
+    let latestMs = -Infinity;
+    for (const repo of repos) {
+      if (!repo?.pushed_at) continue;
+      const ms = new Date(repo.pushed_at).getTime();
+      if (!Number.isNaN(ms) && ms > latestMs) {
+        latestMs = ms;
+        latest = repo;
+      }
+    }
+    return latest;
+  }, [repos]);
 
   return (
     <section ref={sectionRef} id="projeler" className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
@@ -663,7 +747,7 @@ export function Projects() {
 
       <GithubStats stats={stats} />
 
-      <ContributionGraph />
+      <ContributionGraph latestPushedRepo={latestPushedRepo} />
 
       <div className="mt-8 space-y-8 md:mt-12 md:space-y-12">
         {p.items.map((proj, i) => {

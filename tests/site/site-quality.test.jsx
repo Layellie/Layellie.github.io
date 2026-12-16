@@ -29,6 +29,19 @@ beforeAll(() => {
     dispatchEvent: () => false,
   });
 
+  if (typeof window.localStorage?.setItem !== "function") {
+    const store = new Map();
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (k) => (store.has(String(k)) ? store.get(String(k)) : null),
+        setItem: (k, v) => store.set(String(k), String(v)),
+        removeItem: (k) => store.delete(String(k)),
+        clear: () => store.clear(),
+      },
+    });
+  }
+
   if (typeof globalThis.IntersectionObserver === "undefined") {
     globalThis.IntersectionObserver = class {
       observe() {}
@@ -241,7 +254,7 @@ describe("interactive project visuals and view transitions", () => {
     expect(skillSpotlightItems[0].style.getPropertyValue("--spot-opacity")).toBe("0");
   });
 
-  it("moves admin login from navbar to footer and provides quick clickable terminal chips and links", () => {
+  it("moves admin login from navbar to footer and provides quick clickable terminal chips and links", async () => {
     const { container } = render(<App />);
 
     expect(container.querySelector("header [data-admin-login]")).toBeNull();
@@ -253,9 +266,11 @@ describe("interactive project visuals and view transitions", () => {
     fireEvent.click(chip);
 
     const terminalSection = container.querySelector("#terminal");
-    const ghLink = terminalSection.querySelector('a[href="https://github.com/Layellie"]');
-    expect(ghLink).toBeTruthy();
-    expect(ghLink.getAttribute("target")).toBe("_blank");
+    await waitFor(() => {
+      const ghLink = terminalSection.querySelector('a[href="https://github.com/Layellie"]');
+      expect(ghLink).toBeTruthy();
+      expect(ghLink.getAttribute("target")).toBe("_blank");
+    });
   });
 
   it("opens certificate preview modal with copyable code and PDF open/download actions and restores focus", async () => {
@@ -391,5 +406,76 @@ describe("interactive project visuals and view transitions", () => {
 
     fireEvent.pointerLeave(document);
     expect(lantern.style.getPropertyValue("--ho")).toBe("0");
+  });
+
+  it("renders GitHub heatmap floating tooltip, 7-day summary, and live latest-push badge", () => {
+    window.localStorage.setItem(
+      "layellie_github_stats_cache_v4",
+      JSON.stringify({
+        stats: { repos: 12, stars: 25, followers: 8 },
+        repos: [
+          {
+            id: 1,
+            name: "EyeHealth",
+            html_url: "https://github.com/Layellie/EyeHealth",
+            pushed_at: "2026-12-10T10:00:00Z",
+          },
+          {
+            id: 2,
+            name: "StandbyAndTimer",
+            html_url: "https://github.com/Layellie/StandbyAndTimer",
+            pushed_at: new Date().toISOString(),
+          },
+        ],
+        downloadsByRepo: {},
+        latestTagByRepo: {},
+        timestamp: Date.now(),
+      }),
+    );
+    window.localStorage.setItem(
+      "layellie_github_contrib_v1",
+      JSON.stringify({
+        days: [
+          { date: "2026-12-10", count: 2, level: 1 },
+          { date: "2026-12-11", count: 0, level: 0 },
+          { date: "2026-12-12", count: 5, level: 3 },
+          { date: "2026-12-13", count: 3, level: 2 },
+          { date: "2026-12-14", count: 1, level: 1 },
+          { date: "2026-12-15", count: 4, level: 3 },
+          { date: "2026-12-16", count: 6, level: 4 },
+        ],
+        total: 320,
+        timestamp: Date.now(),
+      }),
+    );
+
+    const { container } = render(<App />);
+    const pushBadge = container.querySelector("[data-latest-push]");
+    expect(pushBadge).toBeTruthy();
+    expect(pushBadge.textContent).toContain("StandbyAndTimer");
+    expect(pushBadge.getAttribute("href")).toBe("https://github.com/Layellie/StandbyAndTimer");
+
+    const cell = container.querySelector('[data-contrib-date="2026-12-16"]');
+    expect(cell).toBeTruthy();
+    expect(container.querySelector("[data-heatmap-tooltip]")).toBeNull();
+
+    fireEvent.mouseEnter(cell);
+    const tooltip = container.querySelector("[data-heatmap-tooltip]");
+    expect(tooltip).toBeTruthy();
+    expect(tooltip.textContent).toContain("6");
+    expect(tooltip.textContent).toContain("2026");
+
+    fireEvent.mouseLeave(cell.closest(".overflow-x-auto"));
+    expect(container.querySelector("[data-heatmap-tooltip]")).toBeNull();
+  });
+
+  it("outputs terminal lines immediately under prefers-reduced-motion without timer delay", () => {
+    reducedMotionMatches = true;
+    const { container } = render(<App />);
+    const chip = screen.getByRole("button", { name: "neofetch" });
+    fireEvent.click(chip);
+
+    const terminalSection = container.querySelector("#terminal");
+    expect(terminalSection.querySelector('a[href="https://github.com/Layellie"]')).toBeTruthy();
   });
 });
