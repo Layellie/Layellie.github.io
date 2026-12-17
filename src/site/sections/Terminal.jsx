@@ -3,6 +3,7 @@ import { IDENTITY } from "../../content/publicContent.js";
 import { fetchWorkerHealth } from "../../presence/systemStatus.js";
 import { useLang } from "../context/LangContext.jsx";
 import { SITE_BUILD, WRAP } from "../lib/browser.js";
+import { prefersReducedMotion } from "../lib/mediaPreferences.js";
 import { Reveal, SectionHeader } from "../components/UiPrimitives.jsx";
 
 // Terminal mini oyunları (snake / typing) yalnızca kullanıcı komut girdiğinde yüklenir.
@@ -131,18 +132,33 @@ export function Terminal() {
   const [hist, setHist] = useState([]);
   const [histIdx, setHistIdx] = useState(-1);
   const [activeGame, setActiveGame] = useState(null);
+  const [isStreaming, setIsStreaming] = useState(false);
 
   const bodyRef = useRef(null);
   const inputRef = useRef(null);
+  const streamTimerRef = useRef(null);
+  const pendingStreamRef = useRef([]);
+
+  const stopStream = () => {
+    if (streamTimerRef.current) {
+      window.clearInterval(streamTimerRef.current);
+      streamTimerRef.current = null;
+    }
+    pendingStreamRef.current = [];
+    setIsStreaming(false);
+  };
 
   // Dil değişince terminali baştan başlat.
   useEffect(() => {
+    stopStream();
     setLines(bootLines);
     setInput("");
     setHist([]);
     setHistIdx(-1);
     setActiveGame(null);
   }, [bootLines]);
+
+  useEffect(() => () => stopStream(), []);
 
   // Her yeni kullanıcı çıktısında en alta kaydır (ilk mount'ta forced reflow yaratma).
   useEffect(() => {
@@ -293,7 +309,11 @@ export function Terminal() {
                     : "  edge      local dev mode (Worker origin not configured)",
                   "muted",
                 );
-          setLines((prev) => [...prev, line]);
+          if (pendingStreamRef.current.length > 0) {
+            pendingStreamRef.current.push(line);
+          } else {
+            setLines((prev) => [...prev, line]);
+          }
         });
         return [
           out(
@@ -367,12 +387,38 @@ export function Terminal() {
   function executeCommand(raw) {
     const result = runCommand(raw);
     if (result === "CLEAR") {
+      stopStream();
       setLines([]);
       setInput("");
       setHistIdx(-1);
       return;
     }
-    setLines((prev) => [...prev, { tone: "cmd", text: raw }, ...result]);
+
+    // Önceki komutun akışı bitmeden yeni komut gelirse kalan satırları kaybetmeden tamamla.
+    const leftover = pendingStreamRef.current.length ? [...pendingStreamRef.current] : [];
+    stopStream();
+
+    const shouldStream = result.length > 1 && !prefersReducedMotion();
+    if (!shouldStream) {
+      setLines((prev) => [...prev, ...leftover, { tone: "cmd", text: raw }, ...result]);
+    } else {
+      const [firstLine, ...restLines] = result;
+      setLines((prev) => [...prev, ...leftover, { tone: "cmd", text: raw }, firstLine]);
+      pendingStreamRef.current = restLines;
+      setIsStreaming(true);
+      streamTimerRef.current = window.setInterval(() => {
+        const nextLine = pendingStreamRef.current.shift();
+        if (!nextLine) {
+          stopStream();
+          return;
+        }
+        setLines((prev) => [...prev, nextLine]);
+        if (pendingStreamRef.current.length === 0) {
+          stopStream();
+        }
+      }, 30);
+    }
+
     if (raw.trim()) setHist((h) => [...h, raw]);
     setHistIdx(-1);
     setInput("");
@@ -520,7 +566,7 @@ export function Terminal() {
                   ),
                 )}
 
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
                   <span className="shrink-0 text-accent">{prompt}</span>
                   <input
                     ref={inputRef}
@@ -533,6 +579,12 @@ export function Terminal() {
                     aria-label="terminal"
                     className="flex-1 bg-transparent text-ink caret-accent outline-none"
                   />
+                  {isStreaming && (
+                    <span
+                      aria-hidden="true"
+                      className="h-3.5 w-1.5 shrink-0 animate-pulse rounded-[1px] bg-accent/80"
+                    />
+                  )}
                 </div>
               </>
             )}

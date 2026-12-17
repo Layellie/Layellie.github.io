@@ -69,6 +69,7 @@ function FeatureCard({ item, interactive, active, onSelect }) {
       type={interactive ? "button" : undefined}
       onClick={interactive ? onSelect : undefined}
       aria-pressed={interactive ? active : undefined}
+      data-skill-name={item.title}
       className={`group relative block h-full w-full overflow-hidden rounded-2xl border bg-surface/50 p-8 text-left transition-colors duration-500 ${
         active
           ? "border-accent/60 bg-surface"
@@ -107,6 +108,7 @@ function SkillTile({ item, certifiedLabel, interactive, active, onSelect }) {
       onClick={interactive ? onSelect : undefined}
       aria-pressed={interactive ? active : undefined}
       data-spotlight-item=""
+      data-skill-name={item.name}
       className={`spotlight-card group flex h-full w-full flex-col overflow-hidden rounded-2xl border bg-[#0c0c0f] p-6 text-left transition-all duration-500 hover:-translate-y-1 ${
         interactive ? "cursor-pointer" : ""
       } ${

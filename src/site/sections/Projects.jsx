@@ -8,6 +8,7 @@ import { useGithub } from "../hooks/useGithub.js";
 import { useNearViewport } from "../hooks/useViewport.js";
 import { WRAP, formatRelativePush, isAutomatedBrowser } from "../lib/browser.js";
 import { prefersReducedMotion } from "../lib/mediaPreferences.js";
+import { runViewTransition } from "../lib/viewTransition.js";
 import {
   MagneticButton,
   Reveal,
@@ -208,7 +209,7 @@ function groupContributionsIntoWeeks(days) {
   return weeks;
 }
 
-function ContributionGraph() {
+function ContributionGraph({ latestPushedRepo = null }) {
   const { t, lang } = useLang();
   const containerRef = useRef(null);
   const near = useNearViewport(containerRef, "350px 0px");
@@ -277,6 +278,13 @@ function ContributionGraph() {
   }, [near]);
 
   const weeks = useMemo(() => (days ? groupContributionsIntoWeeks(days) : []), [days]);
+  const last7Days = useMemo(() => {
+    if (!Array.isArray(days) || !days.length) return 0;
+    return days.slice(-7).reduce((sum, item) => sum + (Number(item?.count) || 0), 0);
+  }, [days]);
+  const latestPushLabel = latestPushedRepo?.pushed_at
+    ? formatRelativePush(latestPushedRepo.pushed_at, lang)
+    : "";
 
   if (fallbackImg && !imgOk) return null;
 
@@ -287,79 +295,142 @@ function ContributionGraph() {
   const svgHeight = 7 * step - gap;
   const loadFallbackImg = fallbackImg && near && !isAutomatedBrowser();
 
+  const tooltipLeftPct = hovered
+    ? ((hovered.wIdx * step + cellSize / 2) / svgWidth) * 100
+    : 0;
+  const tooltipTopPct = hovered ? ((hovered.dIdx * step) / svgHeight) * 100 : 0;
+  const tooltipAlignClass = !hovered
+    ? ""
+    : hovered.wIdx < 5
+      ? "translate-x-0"
+      : hovered.wIdx > weeks.length - 6
+        ? "-translate-x-full"
+        : "-translate-x-1/2";
+
   return (
     <Reveal>
       <SpotlightCard className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface/40 p-6 md:p-8">
         <div ref={containerRef} className="relative z-10">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 uppercase tracking-wider text-faint">
-              <SpriteIcon id="github" className="h-3.5 w-3.5" /> {t.projects.contributions}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-2 uppercase tracking-wider text-faint">
+                <SpriteIcon id="github" className="h-3.5 w-3.5" /> {t.projects.contributions}
+              </div>
+              {latestPushedRepo && latestPushLabel && (
+                <a
+                  href={latestPushedRepo.html_url || IDENTITY.github}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-latest-push=""
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas/55 px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-muted transition-colors hover:border-accent/45 hover:text-ink"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent shadow-[0_0_8px_rgba(214,255,63,0.75)]"
+                  />
+                  <span>{lang === "tr" ? "Son push:" : "Latest push:"}</span>
+                  <span className="font-medium text-ink">{latestPushedRepo.name}</span>
+                  <span className="text-faint">· {latestPushLabel}</span>
+                </a>
+              )}
             </div>
             {days && (
               <div className="font-mono text-[11px] tabular-nums text-muted" aria-live="polite">
-                {hovered ? (
-                  <>
-                    <span className="text-accent">{hovered.count}</span>{" "}
-                    {lang === "tr" ? "katkı" : hovered.count === 1 ? "contribution" : "contributions"}{" "}
-                    · {formatContributionDate(hovered.date, lang)}
-                  </>
-                ) : (
-                  <>
-                    <span className="text-ink">{total.toLocaleString(lang === "tr" ? "tr-TR" : "en-US")}</span>{" "}
-                    {lang === "tr" ? "katkı · son 1 yıl" : "contributions · last year"}
-                  </>
-                )}
+                <span className="text-ink">
+                  {total.toLocaleString(lang === "tr" ? "tr-TR" : "en-US")}
+                </span>{" "}
+                {lang === "tr" ? "katkı · son 1 yıl" : "contributions · last year"}
+                <span className="mx-1.5 text-faint">·</span>
+                <span>{lang === "tr" ? "son 7 gün:" : "last 7d:"}</span>{" "}
+                <span className="text-accent">{last7Days}</span>
               </div>
             )}
           </div>
 
-          <div className="mt-5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div
+            className="mt-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            onMouseLeave={() => setHovered(null)}
+          >
             {days ? (
-              <svg
-                role="img"
-                aria-label={`${t.projects.contributions}: ${total}`}
-                viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-                className="h-[106px] w-full min-w-[680px]"
-                onMouseLeave={() => setHovered(null)}
-              >
-                {weeks.map((week, wIdx) =>
-                  week.map((day, dIdx) =>
-                    day ? (
-                      <rect
-                        key={day.date}
-                        x={wIdx * step}
-                        y={dIdx * step}
-                        width={cellSize}
-                        height={cellSize}
-                        rx="2.5"
-                        fill={HEATMAP_LEVELS[day.level]}
-                        className="cursor-pointer transition-opacity hover:opacity-80"
-                        onMouseEnter={() => setHovered(day)}
-                      >
-                        <title>
-                          {`${formatContributionDate(day.date, lang)}: ${day.count}`}
-                        </title>
-                      </rect>
-                    ) : null,
-                  ),
-                )}
-              </svg>
+              <div className="min-w-[680px] pt-11">
+                <div className="relative">
+                  {hovered && (
+                    <div
+                      role="tooltip"
+                      data-heatmap-tooltip=""
+                      style={{
+                        left: `${tooltipLeftPct.toFixed(2)}%`,
+                        top: `${tooltipTopPct.toFixed(2)}%`,
+                      }}
+                      className={`pointer-events-none absolute z-30 -mt-2 -translate-y-full whitespace-nowrap rounded-lg border border-accent/45 bg-[#0c0c0f]/95 px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-ink shadow-[0_12px_28px_-8px_rgba(0,0,0,0.92)] backdrop-blur-sm ${tooltipAlignClass}`}
+                    >
+                      <span className="font-semibold text-accent">{hovered.day.count}</span>{" "}
+                      <span className="text-ink">
+                        {lang === "tr"
+                          ? "katkı"
+                          : hovered.day.count === 1
+                            ? "contribution"
+                            : "contributions"}
+                      </span>
+                      <span className="mx-1.5 text-faint">·</span>
+                      <span className="text-muted">
+                        {formatContributionDate(hovered.day.date, lang)}
+                      </span>
+                    </div>
+                  )}
+
+                  <svg
+                    role="img"
+                    aria-label={`${t.projects.contributions}: ${total}`}
+                    viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+                    className="block h-auto w-full"
+                  >
+                    {weeks.map((week, wIdx) =>
+                      week.map((day, dIdx) => {
+                        if (!day) return null;
+                        const isActive = hovered?.day.date === day.date;
+                        return (
+                          <rect
+                            key={day.date}
+                            data-contrib-date={day.date}
+                            x={wIdx * step}
+                            y={dIdx * step}
+                            width={cellSize}
+                            height={cellSize}
+                            rx="2.5"
+                            fill={HEATMAP_LEVELS[day.level]}
+                            stroke={isActive ? "#d6ff3f" : "transparent"}
+                            strokeWidth={isActive ? 1.35 : 0}
+                            className="cursor-pointer transition-[stroke,opacity] duration-150"
+                            onMouseEnter={() => setHovered({ day, wIdx, dIdx })}
+                            onClick={() => setHovered({ day, wIdx, dIdx })}
+                          />
+                        );
+                      }),
+                    )}
+                  </svg>
+                </div>
+              </div>
             ) : loadFallbackImg ? (
-              <img
-                src={`https://ghchart.rshah.org/d6ff3f/${IDENTITY.githubUser}`}
-                alt={t.projects.contributions}
-                loading="lazy"
-                decoding="async"
-                width="720"
-                height="112"
-                onError={() => setImgOk(false)}
-                className="w-full min-w-[680px] opacity-90"
-              />
+              <div className="pt-4">
+                <img
+                  src={`https://ghchart.rshah.org/d6ff3f/${IDENTITY.githubUser}`}
+                  alt={t.projects.contributions}
+                  loading="lazy"
+                  decoding="async"
+                  width="720"
+                  height="112"
+                  onError={() => setImgOk(false)}
+                  className="w-full min-w-[680px] opacity-90"
+                />
+              </div>
             ) : (
-              <div
-                aria-hidden="true"
-                className="h-[106px] w-full min-w-[680px] rounded-xl bg-canvas/35"
-              />
+              <div className="pt-4">
+                <div
+                  aria-hidden="true"
+                  className="h-[106px] w-full min-w-[680px] rounded-xl bg-canvas/35"
+                />
+              </div>
             )}
           </div>
 
@@ -387,16 +458,42 @@ const LANG_COLORS = {
   "C#": "#178600",
   "C++": "#f34b7d",
   C: "#555555",
+  Dart: "#00B4AB",
+  QML: "#44a51c",
+  CMake: "#da3434",
   JavaScript: "#f1e05a",
   TypeScript: "#3178c6",
   HTML: "#e34c26",
   CSS: "#563d7c",
+  SCSS: "#c6538c",
   PHP: "#4F5D95",
   Python: "#3572A5",
   Shell: "#89e051",
   Batchfile: "#C1F12E",
   PowerShell: "#012456",
+  Dockerfile: "#384d54",
 };
+
+export function summarizeRepoLanguages(repos) {
+  const counts = new Map();
+  let taggedTotal = 0;
+  for (const repo of repos || []) {
+    const langName = typeof repo?.language === "string" ? repo.language.trim() : "";
+    if (!langName) continue;
+    counts.set(langName, (counts.get(langName) || 0) + 1);
+    taggedTotal += 1;
+  }
+  if (!taggedTotal) return [];
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name, count]) => ({
+      name,
+      count,
+      exactPct: (count / taggedTotal) * 100,
+      pct: Math.max(1, Math.round((count / taggedTotal) * 100)),
+      color: LANG_COLORS[name] || "#8b8b94",
+    }));
+}
 
 function RepoCard({ repo, noDesc }) {
   const license =
@@ -443,7 +540,31 @@ function RepoCard({ repo, noDesc }) {
 }
 
 function MoreRepos({ repos, labels }) {
+  const { lang } = useLang();
+  const [activeLang, setActiveLang] = useState("all");
+  const langSummary = useMemo(() => summarizeRepoLanguages(repos), [repos]);
+
+  useEffect(() => {
+    if (activeLang !== "all" && !langSummary.some((item) => item.name === activeLang)) {
+      setActiveLang("all");
+    }
+  }, [activeLang, langSummary]);
+
+  const selectLang = (next) => {
+    const target = next === activeLang && next !== "all" ? "all" : next;
+    runViewTransition(() => setActiveLang(target));
+  };
+
+  const visibleRepos = useMemo(
+    () => (activeLang === "all" ? repos : repos.filter((r) => r.language === activeLang)),
+    [repos, activeLang],
+  );
+
   if (!repos.length) return null;
+
+  const showFilter = langSummary.length >= 2;
+  const allLabel = lang === "tr" ? "Tümü" : "All";
+
   return (
     <Reveal delay={0.1}>
       <div className="mt-12 md:mt-16">
@@ -452,8 +573,93 @@ function MoreRepos({ repos, labels }) {
         </div>
         <p className="mt-2 text-sm text-muted">{labels.subtitle}</p>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {repos.map((r) => (
+        {showFilter && (
+          <div className="mt-5 space-y-3 rounded-2xl border border-line bg-surface/35 p-4 md:p-5">
+            <div
+              data-repo-lang-bar=""
+              aria-label={lang === "tr" ? "Depo dil dağılımı" : "Repository language distribution"}
+              className="flex h-2 w-full gap-[2px] overflow-hidden rounded-full bg-canvas/70"
+            >
+              {langSummary.map((item) => {
+                const isSelected = activeLang === item.name;
+                const dimmed = activeLang !== "all" && !isSelected;
+                return (
+                  <button
+                    key={item.name}
+                    type="button"
+                    aria-pressed={isSelected}
+                    aria-label={`${item.name} (${item.pct}%)`}
+                    title={`${item.name} · ${item.pct}% (${item.count})`}
+                    onClick={() => selectLang(item.name)}
+                    style={{
+                      width: `${item.exactPct.toFixed(2)}%`,
+                      backgroundColor: item.color,
+                    }}
+                    className={`h-full cursor-pointer transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+                      dimmed ? "opacity-25 hover:opacity-65" : "opacity-95 hover:opacity-100"
+                    }`}
+                  />
+                );
+              })}
+            </div>
+
+            <div
+              role="group"
+              data-repo-lang-filters=""
+              aria-label={lang === "tr" ? "Depo dil filtresi" : "Repository language filter"}
+              className="flex flex-wrap gap-2"
+            >
+              <button
+                type="button"
+                aria-pressed={activeLang === "all"}
+                data-repo-lang="all"
+                onClick={() => selectLang("all")}
+                className={`rounded-full border px-3 py-1 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                  activeLang === "all"
+                    ? "border-accent bg-accent text-canvas"
+                    : "border-line bg-surface/50 text-muted hover:border-accent/40 hover:text-ink"
+                }`}
+              >
+                {`${allLabel} (${repos.length})`}
+              </button>
+              {langSummary.map((item) => {
+                const isActive = activeLang === item.name;
+                return (
+                  <button
+                    key={item.name}
+                    type="button"
+                    aria-pressed={isActive}
+                    data-repo-lang={item.name}
+                    onClick={() => selectLang(item.name)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                      isActive
+                        ? "border-accent bg-accent text-canvas"
+                        : "border-line bg-surface/50 text-muted hover:border-accent/40 hover:text-ink"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full"
+                      style={{
+                        backgroundColor: isActive ? "#08080a" : item.color,
+                      }}
+                    />
+                    <span>{item.name}</span>
+                    <span className={isActive ? "text-canvas/75" : "text-faint"}>
+                      {item.pct}% ({item.count})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div
+          data-more-repos-grid=""
+          className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+        >
+          {visibleRepos.map((r) => (
             <TiltCard key={r.id} maxTilt={5} className="h-full rounded-2xl">
               <RepoCard repo={r} noDesc={labels.noDesc} />
             </TiltCard>
@@ -654,6 +860,20 @@ export function Projects() {
     () => new Map(repos.map((r) => [String(r.name || "").toLowerCase(), r])),
     [repos],
   );
+  const latestPushedRepo = useMemo(() => {
+    if (!Array.isArray(repos) || !repos.length) return null;
+    let latest = null;
+    let latestMs = -Infinity;
+    for (const repo of repos) {
+      if (!repo?.pushed_at) continue;
+      const ms = new Date(repo.pushed_at).getTime();
+      if (!Number.isNaN(ms) && ms > latestMs) {
+        latestMs = ms;
+        latest = repo;
+      }
+    }
+    return latest;
+  }, [repos]);
 
   return (
     <section ref={sectionRef} id="projeler" className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
@@ -663,7 +883,7 @@ export function Projects() {
 
       <GithubStats stats={stats} />
 
-      <ContributionGraph />
+      <ContributionGraph latestPushedRepo={latestPushedRepo} />
 
       <div className="mt-8 space-y-8 md:mt-12 md:space-y-12">
         {p.items.map((proj, i) => {

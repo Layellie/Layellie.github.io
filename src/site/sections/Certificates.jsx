@@ -8,6 +8,7 @@ import {
 import { useLang } from "../context/LangContext.jsx";
 import { useModalDialog } from "../hooks/useModalDialog.js";
 import { WRAP } from "../lib/browser.js";
+import { showToast } from "../lib/toast.js";
 import { runViewTransition } from "../lib/viewTransition.js";
 import { Reveal, SectionHeader, SpriteIcon, TiltCard } from "../components/UiPrimitives.jsx";
 
@@ -53,6 +54,7 @@ function CertificatePreviewDialog({ cert, labels, lang, onClose, returnFocusRef 
     try {
       await navigator.clipboard?.writeText(cert.code);
       setCopied(true);
+      showToast(lang === "tr" ? "Doğrulama kodu kopyalandı" : "Credential ID copied");
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       /* pano erişimi reddedilirse geç */
@@ -253,10 +255,13 @@ export function Certificates() {
   const c = t.certificates;
   const scrollerRef = useRef(null);
   const invokerRef = useRef(null);
+  const dragRef = useRef({ active: false, moved: false, startX: 0, startLeft: 0, pointerId: null });
   const [category, setCategory] = useState("all");
   const [selectedCert, setSelectedCert] = useState(null);
   const [atStart, setAtStart] = useState(true);
   const [atEnd, setAtEnd] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [scrollTrack, setScrollTrack] = useState({ hasOverflow: false, thumbPct: 100, progress: 0 });
   const labels = { verified: c.verified, validates: c.validates, view: c.view };
   const categories = useMemo(() => summarizeCertificateCategories(c.items), [c.items]);
   const visibleItems = useMemo(() => filterCertificates(c.items, category), [c.items, category]);
@@ -264,8 +269,15 @@ export function Certificates() {
   const updateArrows = useCallback(() => {
     const el = scrollerRef.current;
     if (!el) return;
-    setAtStart(el.scrollLeft <= 4);
-    setAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 4);
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const hasOverflow = maxScroll > 4;
+    setAtStart(!hasOverflow || el.scrollLeft <= 4);
+    setAtEnd(!hasOverflow || el.scrollLeft >= maxScroll - 4);
+    const thumbPct = hasOverflow
+      ? Math.max(12, Math.min(100, (el.clientWidth / el.scrollWidth) * 100))
+      : 100;
+    const progress = hasOverflow ? Math.max(0, Math.min(1, el.scrollLeft / maxScroll)) : 0;
+    setScrollTrack({ hasOverflow, thumbPct, progress });
   }, []);
 
   const selectCategory = useCallback((nextCategory) => {
@@ -286,9 +298,23 @@ export function Certificates() {
 
   useEffect(() => {
     const onReset = () => setCategory("all");
+    const onOpenPreview = (event) => {
+      const code = event?.detail?.code;
+      if (!code) return;
+      const found = c.items.find((item) => item.code === code);
+      if (found) {
+        invokerRef.current =
+          document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setSelectedCert(found);
+      }
+    };
     window.addEventListener("reset-cert-filter", onReset);
-    return () => window.removeEventListener("reset-cert-filter", onReset);
-  }, []);
+    window.addEventListener("open-cert-preview", onOpenPreview);
+    return () => {
+      window.removeEventListener("reset-cert-filter", onReset);
+      window.removeEventListener("open-cert-preview", onOpenPreview);
+    };
+  }, [c.items]);
 
   useEffect(() => {
     const el = scrollerRef.current;
@@ -326,6 +352,80 @@ export function Certificates() {
     invokerRef.current = triggerEl || document.activeElement;
     setSelectedCert(cert);
   }, []);
+
+  const onDragStart = (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const el = scrollerRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 4) return;
+    dragRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startLeft: el.scrollLeft,
+      pointerId: e.pointerId,
+    };
+  };
+
+  const onDragMove = (e) => {
+    const d = dragRef.current;
+    const el = scrollerRef.current;
+    if (!d.active || !el) return;
+    const dx = e.clientX - d.startX;
+    if (!d.moved && Math.abs(dx) > 6) {
+      d.moved = true;
+      setIsDragging(true);
+      try {
+        el.setPointerCapture?.(e.pointerId);
+      } catch {
+        /* pointer capture desteklenmiyorsa geç */
+      }
+    }
+    if (d.moved) {
+      el.scrollLeft = d.startLeft - dx;
+      updateArrows();
+    }
+  };
+
+  const onDragEnd = (e) => {
+    const d = dragRef.current;
+    const el = scrollerRef.current;
+    if (!d.active) return;
+    d.active = false;
+    setIsDragging(false);
+    if (el && d.pointerId !== null) {
+      try {
+        if (el.hasPointerCapture?.(d.pointerId)) el.releasePointerCapture(d.pointerId);
+      } catch {
+        /* yakalama zaten bırakılmışsa geç */
+      }
+    }
+    d.pointerId = null;
+    if (d.moved) {
+      window.setTimeout(() => {
+        dragRef.current.moved = false;
+      }, 0);
+    }
+    if (e?.type === "pointercancel") {
+      d.moved = false;
+    }
+  };
+
+  const onScrollerClickCapture = (e) => {
+    if (dragRef.current.moved) {
+      dragRef.current.moved = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  const maskClass =
+    !atStart && !atEnd
+      ? "cert-mask-both"
+      : atStart && !atEnd
+        ? "cert-mask-right"
+        : !atStart && atEnd
+          ? "cert-mask-left"
+          : "";
 
   const Arrow = ({ dir, disabled, side }) => (
     <button
@@ -383,8 +483,18 @@ export function Certificates() {
 
           <div
             ref={scrollerRef}
+            data-cert-scroller=""
             onScroll={updateArrows}
-            className="flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            onPointerDown={onDragStart}
+            onPointerMove={onDragMove}
+            onPointerUp={onDragEnd}
+            onPointerCancel={onDragEnd}
+            onClickCapture={onScrollerClickCapture}
+            className={`flex gap-5 overflow-x-auto py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${maskClass} ${
+              isDragging
+                ? "select-none md:cursor-grabbing"
+                : "snap-x snap-mandatory scroll-smooth md:cursor-grab"
+            }`}
           >
             {visibleItems.map((cert) => (
               <TiltCard
@@ -397,6 +507,22 @@ export function Certificates() {
               </TiltCard>
             ))}
           </div>
+
+          {scrollTrack.hasOverflow && (
+            <div
+              aria-hidden="true"
+              data-cert-progress=""
+              className="relative mt-4 h-[2px] w-full overflow-hidden rounded-full bg-line/70"
+            >
+              <span
+                className="absolute top-0 h-full rounded-full bg-accent shadow-[0_0_8px_rgba(214,255,63,0.45)] transition-[left,width] duration-150"
+                style={{
+                  width: `${scrollTrack.thumbPct.toFixed(2)}%`,
+                  left: `${(scrollTrack.progress * (100 - scrollTrack.thumbPct)).toFixed(2)}%`,
+                }}
+              />
+            </div>
+          )}
 
           <div className="mt-7 flex items-center justify-center gap-4 md:hidden">
             <button

@@ -3,7 +3,7 @@ import { access } from "node:fs/promises";
 import path from "node:path";
 import { StrictMode, useRef } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "../../src/App.jsx";
 import LegacyProjectVisual from "../../src/components/LegacyProjectVisuals.jsx";
 import { portfolioFiles } from "../../src/content/loadContent.js";
@@ -12,6 +12,7 @@ import { renderNoScriptSummary } from "../../build/prerender-shell.js";
 import { runViewTransition } from "../../src/site/lib/viewTransition.js";
 import { useModalDialog } from "../../src/site/hooks/useModalDialog.js";
 import { Reveal } from "../../src/site/components/UiPrimitives.jsx";
+import { summarizeRepoLanguages } from "../../src/site/sections/Projects.jsx";
 
 let reducedMotionMatches = false;
 
@@ -28,6 +29,19 @@ beforeAll(() => {
     removeEventListener: () => {},
     dispatchEvent: () => false,
   });
+
+  if (typeof window.localStorage?.setItem !== "function") {
+    const store = new Map();
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (k) => (store.has(String(k)) ? store.get(String(k)) : null),
+        setItem: (k, v) => store.set(String(k), String(v)),
+        removeItem: (k) => store.delete(String(k)),
+        clear: () => store.clear(),
+      },
+    });
+  }
 
   if (typeof globalThis.IntersectionObserver === "undefined") {
     globalThis.IntersectionObserver = class {
@@ -241,7 +255,7 @@ describe("interactive project visuals and view transitions", () => {
     expect(skillSpotlightItems[0].style.getPropertyValue("--spot-opacity")).toBe("0");
   });
 
-  it("moves admin login from navbar to footer and provides quick clickable terminal chips and links", () => {
+  it("moves admin login from navbar to footer and provides quick clickable terminal chips and links", async () => {
     const { container } = render(<App />);
 
     expect(container.querySelector("header [data-admin-login]")).toBeNull();
@@ -253,9 +267,11 @@ describe("interactive project visuals and view transitions", () => {
     fireEvent.click(chip);
 
     const terminalSection = container.querySelector("#terminal");
-    const ghLink = terminalSection.querySelector('a[href="https://github.com/Layellie"]');
-    expect(ghLink).toBeTruthy();
-    expect(ghLink.getAttribute("target")).toBe("_blank");
+    await waitFor(() => {
+      const ghLink = terminalSection.querySelector('a[href="https://github.com/Layellie"]');
+      expect(ghLink).toBeTruthy();
+      expect(ghLink.getAttribute("target")).toBe("_blank");
+    });
   });
 
   it("opens certificate preview modal with copyable code and PDF open/download actions and restores focus", async () => {
@@ -391,5 +407,220 @@ describe("interactive project visuals and view transitions", () => {
 
     fireEvent.pointerLeave(document);
     expect(lantern.style.getPropertyValue("--ho")).toBe("0");
+  });
+
+  it("renders GitHub heatmap floating tooltip, 7-day summary, and live latest-push badge", () => {
+    window.localStorage.setItem(
+      "layellie_github_stats_cache_v4",
+      JSON.stringify({
+        stats: { repos: 12, stars: 25, followers: 8 },
+        repos: [
+          {
+            id: 1,
+            name: "EyeHealth",
+            html_url: "https://github.com/Layellie/EyeHealth",
+            pushed_at: "2026-12-10T10:00:00Z",
+          },
+          {
+            id: 2,
+            name: "StandbyAndTimer",
+            html_url: "https://github.com/Layellie/StandbyAndTimer",
+            pushed_at: new Date().toISOString(),
+          },
+        ],
+        downloadsByRepo: {},
+        latestTagByRepo: {},
+        timestamp: Date.now(),
+      }),
+    );
+    window.localStorage.setItem(
+      "layellie_github_contrib_v1",
+      JSON.stringify({
+        days: [
+          { date: "2026-12-10", count: 2, level: 1 },
+          { date: "2026-12-11", count: 0, level: 0 },
+          { date: "2026-12-12", count: 5, level: 3 },
+          { date: "2026-12-13", count: 3, level: 2 },
+          { date: "2026-12-14", count: 1, level: 1 },
+          { date: "2026-12-15", count: 4, level: 3 },
+          { date: "2026-12-16", count: 6, level: 4 },
+        ],
+        total: 320,
+        timestamp: Date.now(),
+      }),
+    );
+
+    const { container } = render(<App />);
+    const pushBadge = container.querySelector("[data-latest-push]");
+    expect(pushBadge).toBeTruthy();
+    expect(pushBadge.textContent).toContain("StandbyAndTimer");
+    expect(pushBadge.getAttribute("href")).toBe("https://github.com/Layellie/StandbyAndTimer");
+
+    const cell = container.querySelector('[data-contrib-date="2026-12-16"]');
+    expect(cell).toBeTruthy();
+    expect(container.querySelector("[data-heatmap-tooltip]")).toBeNull();
+
+    fireEvent.mouseEnter(cell);
+    const tooltip = container.querySelector("[data-heatmap-tooltip]");
+    expect(tooltip).toBeTruthy();
+    expect(tooltip.textContent).toContain("6");
+    expect(tooltip.textContent).toContain("2026");
+
+    fireEvent.mouseLeave(cell.closest(".overflow-x-auto"));
+    expect(container.querySelector("[data-heatmap-tooltip]")).toBeNull();
+  });
+
+  it("outputs terminal lines immediately under prefers-reduced-motion without timer delay", () => {
+    reducedMotionMatches = true;
+    const { container } = render(<App />);
+    const chip = screen.getByRole("button", { name: "neofetch" });
+    fireEvent.click(chip);
+
+    const terminalSection = container.querySelector("#terminal");
+    expect(terminalSection.querySelector('a[href="https://github.com/Layellie"]')).toBeTruthy();
+  });
+
+  it("searches projects, skills, and certificates in Cmd+K and opens certificate modal or shows toast on email copy", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const { container } = render(<App />);
+
+    // Open Cmd+K palette via Ctrl+K
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const searchInput = await screen.findByPlaceholderText(/Komut ara/i);
+
+    // Search for a skill ("C++")
+    fireEvent.change(searchInput, { target: { value: "C++" } });
+    expect(screen.getAllByText(/Yetenek/i).length).toBeGreaterThanOrEqual(1);
+
+    // Search for an IBM certificate and click it -> opens certificate preview dialog
+    const cmdDialog = searchInput.closest("dialog");
+    fireEvent.change(searchInput, { target: { value: "AI4Future" } });
+    const certHit = within(cmdDialog).getByRole("button", { name: /AI4Future/i });
+    fireEvent.click(certHit);
+
+    const certDialog = await screen.findByRole("dialog");
+    expect(certDialog.getAttribute("data-cert-preview-modal")).toBe("");
+
+    // Copy credential ID inside modal -> shows live toast
+    fireEvent.click(screen.getByRole("button", { name: "Kopyala" }));
+    await waitFor(() => {
+      const toast = container.querySelector("[data-site-toast]");
+      expect(toast).toBeTruthy();
+      expect(toast.textContent).toContain("Doğrulama kodu kopyalandı");
+    });
+
+    // Close cert modal, reopen Cmd+K, copy email -> shows email toast
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(container.querySelector("[data-cert-preview-modal]")).toBeNull());
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const input2 = await screen.findByPlaceholderText(/Komut ara/i);
+    const cmdDialog2 = input2.closest("dialog");
+    fireEvent.change(input2, { target: { value: "sametkasmer16" } });
+    fireEvent.click(within(cmdDialog2).getByRole("button", { name: /sametkasmer16@gmail\.com/i }));
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("sametkasmer16@gmail.com");
+      const toast = container.querySelector("[data-site-toast]");
+      expect(toast).toBeTruthy();
+      expect(toast.textContent).toContain("kopyalandı");
+    });
+
+    // Toggle footer analytics switch -> shows analytics toast
+    const toggle = screen.getByRole("switch", { name: /Anonim analitik/i });
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      const toast = container.querySelector("[data-site-toast]");
+      expect(toast?.textContent).toContain("Anonim analitik kapatıldı");
+    });
+  });
+
+  it("updates certificate edge mask and progress bar on horizontal scroll and suppresses click after mouse drag", () => {
+    const { container } = render(<App />);
+    const scroller = container.querySelector("[data-cert-scroller]");
+    expect(scroller).toBeTruthy();
+
+    Object.defineProperty(scroller, "scrollWidth", { value: 2400, configurable: true });
+    Object.defineProperty(scroller, "clientWidth", { value: 800, configurable: true });
+    scroller.scrollLeft = 0;
+
+    fireEvent.scroll(scroller);
+    expect(scroller.className).toContain("cert-mask-right");
+    expect(container.querySelector("[data-cert-progress]")).toBeTruthy();
+
+    scroller.scrollLeft = 600;
+    fireEvent.scroll(scroller);
+    expect(scroller.className).toContain("cert-mask-both");
+
+    scroller.scrollLeft = 1600;
+    fireEvent.scroll(scroller);
+    expect(scroller.className).toContain("cert-mask-left");
+
+    // Drag with mouse > 6px should scroll and prevent trailing card click from opening modal
+    fireEvent.pointerDown(scroller, { pointerType: "mouse", button: 0, clientX: 500, pointerId: 1 });
+    fireEvent.pointerMove(scroller, { pointerType: "mouse", clientX: 380, pointerId: 1 });
+    expect(scroller.scrollLeft).toBe(1720);
+    fireEvent.pointerUp(scroller, { pointerType: "mouse", pointerId: 1 });
+
+    const firstCard = container.querySelector("[data-cert-code]");
+    fireEvent.click(firstCard);
+    expect(container.querySelector("[data-cert-preview-modal]")).toBeNull();
+  });
+
+  it("summarizes repository languages and filters MoreRepos via bar segments and filter pills", () => {
+    const sampleRepos = [
+      { id: 101, name: "DesktopCat", language: "C#", stargazers_count: 5, html_url: "https://github.com/Layellie/DesktopCat", description: "Cat pet" },
+      { id: 102, name: "WhichGPU", language: "C#", stargazers_count: 3, html_url: "https://github.com/Layellie/WhichGPU", description: "GPU picker" },
+      { id: 103, name: "CppMaster", language: "C++", stargazers_count: 4, html_url: "https://github.com/Layellie/CppMaster", description: "C++ console" },
+      { id: 104, name: "DailyWell", language: "Dart", stargazers_count: 2, html_url: "https://github.com/Layellie/DailyWell", description: "Flutter tracker" },
+      { id: 105, name: "DocsOnly", language: null, stargazers_count: 1, html_url: "https://github.com/Layellie/DocsOnly", description: "Notes" },
+    ];
+
+    const summary = summarizeRepoLanguages(sampleRepos);
+    expect(summary.map((s) => [s.name, s.count, s.pct])).toEqual([
+      ["C#", 2, 50],
+      ["C++", 1, 25],
+      ["Dart", 1, 25],
+    ]);
+
+    window.localStorage.setItem(
+      "layellie_github_stats_cache_v4",
+      JSON.stringify({
+        stats: { repos: 10, stars: 30, followers: 8 },
+        repos: sampleRepos,
+        downloadsByRepo: {},
+        latestTagByRepo: {},
+        timestamp: Date.now(),
+      }),
+    );
+
+    const { container } = render(<App />);
+    const bar = container.querySelector("[data-repo-lang-bar]");
+    const filters = container.querySelector("[data-repo-lang-filters]");
+    const grid = container.querySelector("[data-more-repos-grid]");
+    expect(bar).toBeTruthy();
+    expect(filters).toBeTruthy();
+    expect(grid.querySelectorAll("a").length).toBe(5);
+
+    // Filter to C# via filter pill -> shows 2 cards
+    const csharpPill = filters.querySelector('[data-repo-lang="C#"]');
+    fireEvent.click(csharpPill);
+    expect(csharpPill.getAttribute("aria-pressed")).toBe("true");
+    expect(grid.querySelectorAll("a").length).toBe(2);
+
+    // Click C# pill again -> toggles back to all 5 cards
+    fireEvent.click(csharpPill);
+    expect(grid.querySelectorAll("a").length).toBe(5);
+
+    // Click Dart segment directly on the distribution bar -> shows 1 card
+    const dartSegment = within(bar).getByRole("button", { name: /Dart/i });
+    fireEvent.click(dartSegment);
+    expect(grid.querySelectorAll("a").length).toBe(1);
+    expect(grid.textContent).toContain("DailyWell");
   });
 });

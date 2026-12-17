@@ -15,7 +15,7 @@ import {
   skillWidthClass,
   whenIdle,
 } from "./site/lib/browser.js";
-import { BackToTop, IconSprite, ScrollProgress } from "./site/components/UiPrimitives.jsx";
+import { BackToTop, IconSprite, ScrollProgress, ToastHost } from "./site/components/UiPrimitives.jsx";
 import { Navbar } from "./site/sections/Navbar.jsx";
 import { DiscordProfileCard, Hero, HeroBackdrop } from "./site/sections/Hero.jsx";
 import { Marquee } from "./site/sections/Marquee.jsx";
@@ -203,6 +203,7 @@ export default function App() {
     <LangCtx.Provider value={{ lang, setLang: switchLang, t }}>
       <IconSprite />
       <ScrollProgress />
+      <ToastHost />
       <BackToTop />
       <QuickSummaryModal />
       {mountStage >= 6 && <CommandPalette />}
