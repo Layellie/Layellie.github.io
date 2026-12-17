@@ -8,6 +8,7 @@ import { useGithub } from "../hooks/useGithub.js";
 import { useNearViewport } from "../hooks/useViewport.js";
 import { WRAP, formatRelativePush, isAutomatedBrowser } from "../lib/browser.js";
 import { prefersReducedMotion } from "../lib/mediaPreferences.js";
+import { runViewTransition } from "../lib/viewTransition.js";
 import {
   MagneticButton,
   Reveal,
@@ -457,16 +458,42 @@ const LANG_COLORS = {
   "C#": "#178600",
   "C++": "#f34b7d",
   C: "#555555",
+  Dart: "#00B4AB",
+  QML: "#44a51c",
+  CMake: "#da3434",
   JavaScript: "#f1e05a",
   TypeScript: "#3178c6",
   HTML: "#e34c26",
   CSS: "#563d7c",
+  SCSS: "#c6538c",
   PHP: "#4F5D95",
   Python: "#3572A5",
   Shell: "#89e051",
   Batchfile: "#C1F12E",
   PowerShell: "#012456",
+  Dockerfile: "#384d54",
 };
+
+export function summarizeRepoLanguages(repos) {
+  const counts = new Map();
+  let taggedTotal = 0;
+  for (const repo of repos || []) {
+    const langName = typeof repo?.language === "string" ? repo.language.trim() : "";
+    if (!langName) continue;
+    counts.set(langName, (counts.get(langName) || 0) + 1);
+    taggedTotal += 1;
+  }
+  if (!taggedTotal) return [];
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name, count]) => ({
+      name,
+      count,
+      exactPct: (count / taggedTotal) * 100,
+      pct: Math.max(1, Math.round((count / taggedTotal) * 100)),
+      color: LANG_COLORS[name] || "#8b8b94",
+    }));
+}
 
 function RepoCard({ repo, noDesc }) {
   const license =
@@ -513,7 +540,31 @@ function RepoCard({ repo, noDesc }) {
 }
 
 function MoreRepos({ repos, labels }) {
+  const { lang } = useLang();
+  const [activeLang, setActiveLang] = useState("all");
+  const langSummary = useMemo(() => summarizeRepoLanguages(repos), [repos]);
+
+  useEffect(() => {
+    if (activeLang !== "all" && !langSummary.some((item) => item.name === activeLang)) {
+      setActiveLang("all");
+    }
+  }, [activeLang, langSummary]);
+
+  const selectLang = (next) => {
+    const target = next === activeLang && next !== "all" ? "all" : next;
+    runViewTransition(() => setActiveLang(target));
+  };
+
+  const visibleRepos = useMemo(
+    () => (activeLang === "all" ? repos : repos.filter((r) => r.language === activeLang)),
+    [repos, activeLang],
+  );
+
   if (!repos.length) return null;
+
+  const showFilter = langSummary.length >= 2;
+  const allLabel = lang === "tr" ? "Tümü" : "All";
+
   return (
     <Reveal delay={0.1}>
       <div className="mt-12 md:mt-16">
@@ -522,8 +573,93 @@ function MoreRepos({ repos, labels }) {
         </div>
         <p className="mt-2 text-sm text-muted">{labels.subtitle}</p>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {repos.map((r) => (
+        {showFilter && (
+          <div className="mt-5 space-y-3 rounded-2xl border border-line bg-surface/35 p-4 md:p-5">
+            <div
+              data-repo-lang-bar=""
+              aria-label={lang === "tr" ? "Depo dil dağılımı" : "Repository language distribution"}
+              className="flex h-2 w-full gap-[2px] overflow-hidden rounded-full bg-canvas/70"
+            >
+              {langSummary.map((item) => {
+                const isSelected = activeLang === item.name;
+                const dimmed = activeLang !== "all" && !isSelected;
+                return (
+                  <button
+                    key={item.name}
+                    type="button"
+                    aria-pressed={isSelected}
+                    aria-label={`${item.name} (${item.pct}%)`}
+                    title={`${item.name} · ${item.pct}% (${item.count})`}
+                    onClick={() => selectLang(item.name)}
+                    style={{
+                      width: `${item.exactPct.toFixed(2)}%`,
+                      backgroundColor: item.color,
+                    }}
+                    className={`h-full cursor-pointer transition-opacity duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+                      dimmed ? "opacity-25 hover:opacity-65" : "opacity-95 hover:opacity-100"
+                    }`}
+                  />
+                );
+              })}
+            </div>
+
+            <div
+              role="group"
+              data-repo-lang-filters=""
+              aria-label={lang === "tr" ? "Depo dil filtresi" : "Repository language filter"}
+              className="flex flex-wrap gap-2"
+            >
+              <button
+                type="button"
+                aria-pressed={activeLang === "all"}
+                data-repo-lang="all"
+                onClick={() => selectLang("all")}
+                className={`rounded-full border px-3 py-1 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                  activeLang === "all"
+                    ? "border-accent bg-accent text-canvas"
+                    : "border-line bg-surface/50 text-muted hover:border-accent/40 hover:text-ink"
+                }`}
+              >
+                {`${allLabel} (${repos.length})`}
+              </button>
+              {langSummary.map((item) => {
+                const isActive = activeLang === item.name;
+                return (
+                  <button
+                    key={item.name}
+                    type="button"
+                    aria-pressed={isActive}
+                    data-repo-lang={item.name}
+                    onClick={() => selectLang(item.name)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                      isActive
+                        ? "border-accent bg-accent text-canvas"
+                        : "border-line bg-surface/50 text-muted hover:border-accent/40 hover:text-ink"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full"
+                      style={{
+                        backgroundColor: isActive ? "#08080a" : item.color,
+                      }}
+                    />
+                    <span>{item.name}</span>
+                    <span className={isActive ? "text-canvas/75" : "text-faint"}>
+                      {item.pct}% ({item.count})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div
+          data-more-repos-grid=""
+          className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+        >
+          {visibleRepos.map((r) => (
             <TiltCard key={r.id} maxTilt={5} className="h-full rounded-2xl">
               <RepoCard repo={r} noDesc={labels.noDesc} />
             </TiltCard>

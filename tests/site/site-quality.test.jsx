@@ -12,6 +12,7 @@ import { renderNoScriptSummary } from "../../build/prerender-shell.js";
 import { runViewTransition } from "../../src/site/lib/viewTransition.js";
 import { useModalDialog } from "../../src/site/hooks/useModalDialog.js";
 import { Reveal } from "../../src/site/components/UiPrimitives.jsx";
+import { summarizeRepoLanguages } from "../../src/site/sections/Projects.jsx";
 
 let reducedMotionMatches = false;
 
@@ -569,5 +570,57 @@ describe("interactive project visuals and view transitions", () => {
     const firstCard = container.querySelector("[data-cert-code]");
     fireEvent.click(firstCard);
     expect(container.querySelector("[data-cert-preview-modal]")).toBeNull();
+  });
+
+  it("summarizes repository languages and filters MoreRepos via bar segments and filter pills", () => {
+    const sampleRepos = [
+      { id: 101, name: "DesktopCat", language: "C#", stargazers_count: 5, html_url: "https://github.com/Layellie/DesktopCat", description: "Cat pet" },
+      { id: 102, name: "WhichGPU", language: "C#", stargazers_count: 3, html_url: "https://github.com/Layellie/WhichGPU", description: "GPU picker" },
+      { id: 103, name: "CppMaster", language: "C++", stargazers_count: 4, html_url: "https://github.com/Layellie/CppMaster", description: "C++ console" },
+      { id: 104, name: "DailyWell", language: "Dart", stargazers_count: 2, html_url: "https://github.com/Layellie/DailyWell", description: "Flutter tracker" },
+      { id: 105, name: "DocsOnly", language: null, stargazers_count: 1, html_url: "https://github.com/Layellie/DocsOnly", description: "Notes" },
+    ];
+
+    const summary = summarizeRepoLanguages(sampleRepos);
+    expect(summary.map((s) => [s.name, s.count, s.pct])).toEqual([
+      ["C#", 2, 50],
+      ["C++", 1, 25],
+      ["Dart", 1, 25],
+    ]);
+
+    window.localStorage.setItem(
+      "layellie_github_stats_cache_v4",
+      JSON.stringify({
+        stats: { repos: 10, stars: 30, followers: 8 },
+        repos: sampleRepos,
+        downloadsByRepo: {},
+        latestTagByRepo: {},
+        timestamp: Date.now(),
+      }),
+    );
+
+    const { container } = render(<App />);
+    const bar = container.querySelector("[data-repo-lang-bar]");
+    const filters = container.querySelector("[data-repo-lang-filters]");
+    const grid = container.querySelector("[data-more-repos-grid]");
+    expect(bar).toBeTruthy();
+    expect(filters).toBeTruthy();
+    expect(grid.querySelectorAll("a").length).toBe(5);
+
+    // Filter to C# via filter pill -> shows 2 cards
+    const csharpPill = filters.querySelector('[data-repo-lang="C#"]');
+    fireEvent.click(csharpPill);
+    expect(csharpPill.getAttribute("aria-pressed")).toBe("true");
+    expect(grid.querySelectorAll("a").length).toBe(2);
+
+    // Click C# pill again -> toggles back to all 5 cards
+    fireEvent.click(csharpPill);
+    expect(grid.querySelectorAll("a").length).toBe(5);
+
+    // Click Dart segment directly on the distribution bar -> shows 1 card
+    const dartSegment = within(bar).getByRole("button", { name: /Dart/i });
+    fireEvent.click(dartSegment);
+    expect(grid.querySelectorAll("a").length).toBe(1);
+    expect(grid.textContent).toContain("DailyWell");
   });
 });
