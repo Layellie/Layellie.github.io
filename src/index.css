@@ -291,7 +291,7 @@ p {
 
 @keyframes hero-char {
   from {
-    transform: translate3d(0, 105%, 0);
+    transform: translate3d(0, 125%, 0);
   }
 
   to {
@@ -301,12 +301,12 @@ p {
 
 @keyframes hero-glow {
   from {
-    opacity: 0.35;
+    opacity: 0.15;
     transform: scale(0.92);
   }
 
   to {
-    opacity: 1;
+    opacity: 0.45;
     transform: scale(1);
   }
 }
@@ -341,6 +341,259 @@ p {
 
 .hero-dot {
   animation: hero-dot 2.6s ease-in-out calc(1.55s + var(--hero-offset, 0s)) infinite;
+}
+
+/* Ekranda görünmeyen sonsuz döngüler işlemciyi boşuna yormasın (usePauseOffscreen) */
+[data-offscreen] :is(.animate-marquee, .meteor, .hero-dot, .animate-ping) {
+  animation-play-state: paused;
+}
+
+/* Hero'daki 3D laptop kutudan taşabilir: büyük görünür ama hero'yu uzatmaz, butonlar ilk ekranda kalır */
+.hero-laptop-layer {
+  position: absolute;
+  inset: -20px -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 40px);
+  animation: overlay-fade 0.6s ease-out both;
+}
+
+/* Siyah gövde siyah zeminde kaybolmasın diye arkasındaki yumuşak ışık */
+.hero-laptop-glow {
+  animation: none; /* statik kabuktan React'e geçerken yeniden belirip titremesin */
+  /* Uçları yumuşak geçiş: kutunun kenarında ve elipsin çevresinde çizgi görünmesin */
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    rgb(38 39 45),
+    rgb(38 39 45 / 0.75) 25%,
+    rgb(38 39 45 / 0.35) 50%,
+    rgb(38 39 45 / 0.09) 75%,
+    transparent
+  );
+}
+
+.hero-laptop-canvas {
+  z-index: 1; /* ışığın üstünde, butonların (z-10) altında */
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+/* Laptopun içi: sitenin zemini (nokta ızgarası + üstten lime ışık), üç satır: durum, uygulama, çubuk */
+.laptop-desktop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(70% 45% at 50% -8%, rgb(214 255 63 / 0.08), transparent 70%),
+    radial-gradient(circle, rgb(243 241 236 / 0.055) 1px, transparent 1px) 0 0 / 28px 28px,
+    var(--color-canvas);
+}
+
+/* Pencere değil parçaları belirir: LAYE77IE laptop ekranından kopmadan gelsin diye o hiç sönük durmaz */
+.laptop-desktop::before,
+.laptop-fade {
+  animation: overlay-fade 0.45s ease-out backwards;
+}
+
+/* Ad üst bara doğru küçülürken altındaki yazılarla üst üste binmesin */
+.laptop-desktop[data-title-flight] .laptop-fade {
+  animation-delay: 0.4s;
+}
+
+.laptop-desktop::backdrop {
+  background: none;
+}
+
+/* Çıkış: önce içerik, sonra zemin söner; arada ad laptop ekranındaki yerine büyür */
+.laptop-desktop[data-leaving] .laptop-fade {
+  animation: laptop-fade-out 0.2s ease-out both;
+}
+
+.laptop-desktop[data-leaving]::before {
+  animation: laptop-fade-out 0.35s ease-in 0.3s both;
+}
+
+@keyframes laptop-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.laptop-desktop[open] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+
+/* Kayan içerik çubuğun üstünde bıçak gibi kesilmesin */
+.laptop-dock-row {
+  position: relative;
+}
+
+.laptop-dock-row::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 2.5rem;
+  background: linear-gradient(to top, var(--color-canvas), transparent);
+  pointer-events: none;
+}
+
+/* Sayfada bölümler arası boşluk büyük; burada her bölüm tek başına durduğu için kısalır */
+.laptop-app > section {
+  padding-block: clamp(1.25rem, 4vh, 3rem);
+}
+
+/* Sıra numaraları sayfadaki dizilişe ait, uygulama çubuğunda anlamı yok */
+.laptop-app [data-section-index] {
+  display: none;
+}
+
+.laptop-app [data-terminal-body] {
+  height: max(260px, calc(100dvh - 27rem));
+}
+
+.laptop-dock {
+  scrollbar-width: none;
+}
+
+.laptop-tab[aria-selected="true"] {
+  background: var(--color-elevated);
+  color: var(--color-ink);
+}
+
+.laptop-tab[aria-selected="true"] svg {
+  color: var(--color-accent);
+}
+
+/* Seçili uygulama yalnızca renkle değil, altındaki çizgiyle de belli olur */
+.laptop-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  width: 18px;
+  border-bottom: 2px solid var(--color-accent);
+}
+
+/* Ekrana girerken canvas <body>'ye taşınır ve bütün pencereyi kaplar */
+.hero-laptop-canvas.is-entering {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: 100%;
+  height: 100%;
+  animation: none;
+}
+
+@media (min-width: 1024px) {
+  .hero-laptop-layer {
+    inset: -80px -40px;
+    width: calc(100% + 80px);
+    height: calc(100% + 160px);
+  }
+}
+
+/* Terminal bölümü: 3D laptop sabit durur, terminal ekranının tam üstüne oturur.
+   Laptopun boyunu --screen (ekranın eni) belirler; önde kalan klavye ekrandan geniş göründüğü için pay bırakılır. */
+.terminal-stage {
+  --screen: min(82vw, 60rem, 84svh);
+  position: relative;
+  width: var(--screen);
+  height: calc(var(--screen) * 1.04);
+  margin: 2rem auto 0;
+}
+
+.terminal-stage .hero-laptop-canvas,
+.terminal-stage-glow {
+  position: absolute;
+  inset: calc(var(--screen) * -0.1) calc(var(--screen) * -0.16);
+  width: calc(var(--screen) * 1.32);
+  height: calc(var(--screen) * 1.24);
+  pointer-events: none; /* üstündeki hızlı komutlara taşar */
+}
+
+.terminal-screen {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0b0b0e;
+  container: terminal-screen / size;
+  transition: opacity 0.25s ease-out;
+}
+
+/* 3D laptop inene kadar terminal tek başına durur */
+.terminal-stage:not(:has(canvas)) .terminal-screen {
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+}
+
+.terminal-stage:not(:has(canvas)) .terminal-stage-glow {
+  visibility: hidden;
+}
+
+/* Kapak açılıp kapanırken ekranda laptopun kendi görüntüsü durur */
+.terminal-screen[data-shown="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.terminal-screen [data-terminal-body] {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+/* Oyun tahtası ekranın yüksekliğine sığar; oran 20x12 karenin oranıdır */
+.terminal-screen [data-game-board] {
+  max-width: min(100%, calc((100cqh - 11rem) * 5 / 3));
+}
+
+/* Telefonda ekran küçüktür: pencere başlığı gider, yazı ve boşluklar daralır */
+@container terminal-screen (width < 30rem) {
+  .terminal-screen [data-terminal-title] {
+    display: none;
+  }
+
+  .terminal-screen [data-terminal-body] {
+    padding: 0.5rem 0.75rem;
+    font-size: 11px;
+  }
+
+  .terminal-screen :is([data-game-title], [data-game-help]) {
+    display: none;
+  }
+
+  .terminal-screen [data-game-board] {
+    max-width: min(100%, calc((100cqh - 4.25rem) * 5 / 3));
+  }
+}
+
+/* Kapanan laptopun üstünde boş kalan yerde durur */
+.terminal-stage-open {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  z-index: 3;
+  min-height: 44px;
+  padding-inline: 1.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 0.875rem;
+  translate: -50% 0;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.terminal-stage-open:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.hero-laptop-canvas:active {
+  cursor: grabbing;
 }
 
 /* Bölüm ve kart giriş animasyonları (IntersectionObserver ile çift yönlü tetiklenir) */
@@ -467,6 +720,9 @@ p {
   .hero-char,
   .hero-glow,
   .hero-dot,
+  .hero-laptop-layer,
+  .laptop-desktop::before,
+  .laptop-fade,
   .overlay-fade,
   .modal-pop,
   .mobile-nav-item {

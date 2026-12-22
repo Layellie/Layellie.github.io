@@ -425,6 +425,8 @@ export const DEFAULT_DISCORD_PRESENCE = Object.freeze({
   professionalFilter: true,
   avatarPath: "",
   bannerPath: "",
+  screenTitle: "LAYE77IE",
+  screenLine: "C 0 D 3",
 });
 
 const optionalProfileMediaPath = z
@@ -448,6 +450,9 @@ export const discordPresenceSchema = z
     professionalFilter: z.boolean().default(true),
     avatarPath: optionalProfileMediaPath,
     bannerPath: optionalProfileMediaPath,
+    // Hero'daki laptopun ekranı: büyük başlık ve ekran boyunca tekrarlanan alt satır
+    screenTitle: z.string().trim().min(1, "Laptop başlığı boş olamaz").max(16).default(DEFAULT_DISCORD_PRESENCE.screenTitle),
+    screenLine: z.string().trim().min(1, "Laptop alt satırı boş olamaz").max(40).default(DEFAULT_DISCORD_PRESENCE.screenLine),
   })
   .superRefine((value, context) => {
     if (value.enabled && !DISCORD_USER_ID_REGEX.test(value.userId)) {

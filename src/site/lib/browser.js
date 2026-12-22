@@ -12,6 +12,8 @@ export const SKILL_WIDTH_CLASSES = Object.freeze({ normal: "", wide: "lg:col-spa
 export const skillWidthClass = (width) => SKILL_WIDTH_CLASSES[width] || "";
 
 export const WRAP = "mx-auto w-full max-w-[1380px] px-6 md:px-10";
+// İlk ekran (üst bar + hero) geniş monitörde kenarlara kadar açılır; diğer bölümler WRAP'te kalır.
+export const WIDE_WRAP = "mx-auto w-full max-w-[2400px] px-6 md:px-10 2xl:px-16";
 
 // Shared lime hover + keyboard-focus indicator for the primary nav actions
 // (language, email, login). Tailwind v4 only applies `hover:` on devices that
@@ -56,19 +58,29 @@ export function isAutomatedBrowser(nav = typeof navigator !== "undefined" ? navi
   return AUTOMATED_UA_RE.test(String(nav.userAgent || ""));
 }
 
+/** Öğenin üstünde, onu içermeyen açık bir pencere (laptopun içi, arama, özet) var mı? */
+export const isBehindDialog = (node) =>
+  Array.from(document.querySelectorAll("dialog[open]")).some((dialog) => !dialog.contains(node));
+
 // Spam botlarına karşı e-postayı DOM'da plaintext (@) bırakmadan aç.
 export function openMailto(email) {
   if (typeof window === "undefined" || !email) return;
   window.location.href = ["mail", "to:", email].join("");
 }
 
-export function resolveInitialLang(search = "", stored = null) {
+// Her dilin kendi adresi. /tr/ de açılır ama Türkçenin asıl adresi köktür.
+export const LANG_PATHS = { tr: "/", en: "/en/" };
+
+/** Sıra: ?lang= (eski linkler), adresteki dil, düğmeyle seçilip kaydedilen dil, Türkçe */
+export function resolveInitialLang(search = "", stored = null, pathname = "/") {
   try {
     const param = new URLSearchParams(search).get("lang")?.toLowerCase();
     if (param === "en" || param === "tr") return param;
   } catch {
-    /* geçersiz query parametresi → kayıtlı dile düş */
+    /* geçersiz query parametresi → adrese düş */
   }
+  const inPath = /^\/(en|tr)(?:\/|$)/i.exec(pathname)?.[1].toLowerCase();
+  if (inPath) return inPath;
   return stored === "en" || stored === "tr" ? stored : "tr";
 }
 

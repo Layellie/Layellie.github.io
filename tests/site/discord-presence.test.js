@@ -158,6 +158,8 @@ describe("discord presence (Lanyard) parser & professional filter", () => {
       professionalFilter: false,
       avatarPath: "/media/profile/avatar/sample_123.png",
       bannerPath: "/media/profile/banner/sample_456.gif",
+      screenTitle: "LAYE77IE",
+      screenLine: "C 0 D 3",
     });
 
     const unsafePath = structuredClone(valid);

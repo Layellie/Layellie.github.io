@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isBehindDialog } from "../site/lib/browser.js";
 
 const TEXT = {
   tr: {
-    snakeTitle: "snake.exe · terminal modu",
+    snakeTitle: "snake.exe",
     snakeControls: "Ok tuşları / WASD · Space: duraklat · R: sıfırla · Esc: çık",
+    snakeTouch: "Tahtada parmağını kaydır ya da oklara bas",
     score: "Skor",
     best: "Rekor",
     paused: "DURAKLATILDI",
@@ -28,8 +30,9 @@ const TEXT = {
         : "typing testi kapatıldı.",
   },
   en: {
-    snakeTitle: "snake.exe · terminal mode",
+    snakeTitle: "snake.exe",
     snakeControls: "Arrow keys / WASD · Space: pause · R: restart · Esc: quit",
+    snakeTouch: "Swipe on the board or tap the arrows",
     score: "Score",
     best: "Best",
     paused: "PAUSED",
@@ -55,7 +58,9 @@ const TEXT = {
   },
 };
 
-function readStoredNumber(key) {
+export const BEST_SCORE_KEYS = { snake: "layellie-snake-best", typing: "layellie-typing-best" };
+
+export function readStoredNumber(key) {
   try {
     const raw = window.localStorage.getItem(key);
     const num = Number(raw);
@@ -97,19 +102,36 @@ function spawnFood(snake) {
   return free[Math.floor(Math.random() * free.length)];
 }
 
-function SnakeGame({ lang, onExit }) {
+// Parmak bu kadar px gidince yön değişir
+const SWIPE_PX = 24;
+
+const ARROWS = [
+  { label: "Left", sign: "←", dir: { x: -1, y: 0 } },
+  { label: "Up", sign: "↑", dir: { x: 0, y: -1 } },
+  { label: "Down", sign: "↓", dir: { x: 0, y: 1 } },
+  { label: "Right", sign: "→", dir: { x: 1, y: 0 } },
+];
+
+function SnakeGame({ lang, onExit, large }) {
   const t = TEXT[lang] || TEXT.tr;
   const [snake, setSnake] = useState(INITIAL_SNAKE);
   const [food, setFood] = useState(() => spawnFood(INITIAL_SNAKE));
   const [score, setScore] = useState(0);
-  const [best, setBest] = useState(() => readStoredNumber("layellie-snake-best"));
+  const [best, setBest] = useState(() => readStoredNumber(BEST_SCORE_KEYS.snake));
   const [paused, setPaused] = useState(false);
   const [gameOver, setGameOver] = useState(false);
 
+  // Adım, setState işlevinin içinde değil burada hesaplanır: React onu iki kez çağırabilir, skor çift artardı
+  const snakeRef = useRef(INITIAL_SNAKE);
   const dirRef = useRef(INITIAL_DIR);
   const queueRef = useRef([]);
   const scoreRef = useRef(0);
   const bestRef = useRef(best);
+  const rootRef = useRef(null);
+  const swipeRef = useRef(null);
+  // Laptopun içinde başka uygulamaya geçilince, kapağı kapanınca ya da üstünde pencere açılınca oyun gizlenir ama kapanmaz
+  const isHidden = () =>
+    Boolean(rootRef.current?.closest('[hidden], [data-shown="false"]')) || isBehindDialog(rootRef.current);
 
   const queueDirection = useCallback((next) => {
     const last = queueRef.current.at(-1) || dirRef.current;
@@ -121,6 +143,7 @@ function SnakeGame({ lang, onExit }) {
   }, []);
 
   const reset = useCallback(() => {
+    snakeRef.current = INITIAL_SNAKE;
     dirRef.current = INITIAL_DIR;
     queueRef.current = [];
     scoreRef.current = 0;
@@ -137,6 +160,8 @@ function SnakeGame({ lang, onExit }) {
 
   useEffect(() => {
     const onKeyDown = (e) => {
+      // Tarayıcı kısayolları (Ctrl+R vb.) ve gizliyken basılanlar oyunun değildir
+      if (e.ctrlKey || e.metaKey || e.altKey || isHidden()) return;
       const key = e.key.toLowerCase();
       if (key === "escape" || key === "q") {
         e.preventDefault();
@@ -175,41 +200,42 @@ function SnakeGame({ lang, onExit }) {
     if (paused || gameOver) return undefined;
     const speed = Math.max(72, 120 - score * 2.5);
     const id = window.setInterval(() => {
-      setSnake((prev) => {
-        const nextDir = queueRef.current.shift() || dirRef.current;
-        dirRef.current = nextDir;
-        const head = prev[0];
-        const nextHead = { x: head.x + nextDir.x, y: head.y + nextDir.y };
+      if (isHidden()) {
+        setPaused(true);
+        return;
+      }
+      const prev = snakeRef.current;
+      const nextDir = queueRef.current.shift() || dirRef.current;
+      dirRef.current = nextDir;
+      const head = prev[0];
+      const nextHead = { x: head.x + nextDir.x, y: head.y + nextDir.y };
 
-        const hitWall =
-          nextHead.x < 0 || nextHead.x >= COLS || nextHead.y < 0 || nextHead.y >= ROWS;
-        const ate = food && nextHead.x === food.x && nextHead.y === food.y;
-        const bodyToCheck = ate ? prev : prev.slice(0, -1);
-        const hitSelf = bodyToCheck.some(
-          (segment) => segment.x === nextHead.x && segment.y === nextHead.y
-        );
+      const hitWall = nextHead.x < 0 || nextHead.x >= COLS || nextHead.y < 0 || nextHead.y >= ROWS;
+      const ate = food && nextHead.x === food.x && nextHead.y === food.y;
+      const bodyToCheck = ate ? prev : prev.slice(0, -1);
+      const hitSelf = bodyToCheck.some((segment) => segment.x === nextHead.x && segment.y === nextHead.y);
 
-        if (hitWall || hitSelf) {
-          setGameOver(true);
-          return prev;
-        }
+      if (hitWall || hitSelf) {
+        setGameOver(true);
+        return;
+      }
 
-        const nextSnake = ate ? [nextHead, ...prev] : [nextHead, ...prev.slice(0, -1)];
-        if (ate) {
-          const nextScore = scoreRef.current + 1;
-          scoreRef.current = nextScore;
-          setScore(nextScore);
-          if (nextScore > bestRef.current) {
-            bestRef.current = nextScore;
-            setBest(nextScore);
-            writeStoredNumber("layellie-snake-best", nextScore);
-          }
-          const nextFood = spawnFood(nextSnake);
-          if (!nextFood) setGameOver(true);
-          setFood(nextFood);
-        }
-        return nextSnake;
-      });
+      const nextSnake = [nextHead, ...bodyToCheck];
+      snakeRef.current = nextSnake;
+      setSnake(nextSnake);
+      if (!ate) return;
+
+      const nextScore = scoreRef.current + 1;
+      scoreRef.current = nextScore;
+      setScore(nextScore);
+      if (nextScore > bestRef.current) {
+        bestRef.current = nextScore;
+        setBest(nextScore);
+        writeStoredNumber(BEST_SCORE_KEYS.snake, nextScore);
+      }
+      const nextFood = spawnFood(nextSnake);
+      if (!nextFood) setGameOver(true);
+      setFood(nextFood);
     }, speed);
     return () => window.clearInterval(id);
   }, [paused, gameOver, food, score]);
@@ -220,10 +246,32 @@ function SnakeGame({ lang, onExit }) {
     return map;
   }, [snake]);
 
+  // Tahtada parmağı kaydırmak da yön verir
+  const onPointerDown = (e) => {
+    swipeRef.current = { x: e.clientX, y: e.clientY };
+  };
+  const onPointerMove = (e) => {
+    const from = swipeRef.current;
+    if (!from) return;
+    const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return;
+    queueDirection(Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) });
+    swipeRef.current = { x: e.clientX, y: e.clientY }; // parmağı kaldırmadan yeniden dönülebilir
+  };
+  const endSwipe = () => {
+    swipeRef.current = null;
+  };
+
   return (
-    <div className="flex h-full flex-col justify-between gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 pb-2 text-xs">
-        <span className="font-semibold text-accent">{t.snakeTitle}</span>
+    <div ref={rootRef} className="flex h-full flex-col justify-between gap-3">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 border-b border-line/70 pb-2 ${
+          large ? "text-sm" : "text-xs"
+        }`}
+      >
+        <span data-game-title="" className="font-semibold text-accent">
+          {t.snakeTitle}
+        </span>
         <div className="flex items-center gap-3 text-muted">
           <span>
             {t.score}: <strong className="text-ink">{score}</strong>
@@ -249,11 +297,20 @@ function SnakeGame({ lang, onExit }) {
         </div>
       </div>
 
-      <div className="relative mx-auto w-full max-w-[440px]">
+      <div
+        data-game-board=""
+        className={`relative mx-auto w-full ${
+          large ? "max-w-[min(100%,calc((100dvh-18rem)*1.6))]" : "max-w-[440px]"
+        }`}
+      >
         <div
           role="img"
           aria-label={`Snake board score ${score}`}
-          className="grid gap-[2px] rounded-xl border border-line bg-[#060608] p-2"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endSwipe}
+          onPointerCancel={endSwipe}
+          className="grid touch-none gap-[2px] rounded-xl border border-line bg-[#060608] p-2"
           style={{ gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))` }}
         >
           {Array.from({ length: ROWS * COLS }, (_, index) => {
@@ -267,7 +324,7 @@ function SnakeGame({ lang, onExit }) {
             } else if (segIdx !== undefined) {
               cls = segIdx < 4 ? "bg-accent/70" : "bg-accent/40";
             } else if (isFood) {
-              cls = "rounded-full bg-[#ff5f57] shadow-[0_0_8px_rgba(255,95,87,0.8)]";
+              cls = "rounded-full bg-ink shadow-[0_0_8px_rgba(243,241,236,0.7)]";
             }
             return <div key={index} className={`aspect-square rounded-[3px] ${cls}`} />;
           })}
@@ -302,41 +359,26 @@ function SnakeGame({ lang, onExit }) {
       </div>
 
       {/* Mobil yön tuşları + masaüstü ipucu */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-faint">
-        <span>{t.snakeControls}</span>
-        <div className="flex items-center gap-1 md:hidden">
-          <button
-            type="button"
-            aria-label="Left"
-            onClick={() => queueDirection({ x: -1, y: 0 })}
-            className="h-7 w-7 rounded border border-line bg-surface text-ink active:border-accent"
-          >
-            ←
-          </button>
-          <button
-            type="button"
-            aria-label="Up"
-            onClick={() => queueDirection({ x: 0, y: -1 })}
-            className="h-7 w-7 rounded border border-line bg-surface text-ink active:border-accent"
-          >
-            ↑
-          </button>
-          <button
-            type="button"
-            aria-label="Down"
-            onClick={() => queueDirection({ x: 0, y: 1 })}
-            className="h-7 w-7 rounded border border-line bg-surface text-ink active:border-accent"
-          >
-            ↓
-          </button>
-          <button
-            type="button"
-            aria-label="Right"
-            onClick={() => queueDirection({ x: 1, y: 0 })}
-            className="h-7 w-7 rounded border border-line bg-surface text-ink active:border-accent"
-          >
-            →
-          </button>
+      <div
+        data-game-help=""
+        className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-faint"
+      >
+        <span className="hidden md:inline">{t.snakeControls}</span>
+        <span className="md:hidden">{t.snakeTouch}</span>
+        <div className={`flex items-center md:hidden ${large ? "w-full justify-center gap-3 pt-2" : "gap-1"}`}>
+          {ARROWS.map(({ label, sign, dir }) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={label}
+              onClick={() => queueDirection(dir)}
+              className={`rounded border border-line bg-surface text-ink active:border-accent active:text-accent ${
+                large ? "h-14 w-14 text-xl" : "h-7 w-7"
+              }`}
+            >
+              {sign}
+            </button>
+          ))}
         </div>
       </div>
     </div>
@@ -373,14 +415,14 @@ const SNIPPETS = [
   },
 ];
 
-function TypingGame({ lang, onExit }) {
+function TypingGame({ lang, onExit, large }) {
   const t = TEXT[lang] || TEXT.tr;
   const [snippetIndex, setSnippetIndex] = useState(0);
   const [typed, setTyped] = useState("");
   const [startedAt, setStartedAt] = useState(null);
   const [finishedAt, setFinishedAt] = useState(null);
   const [now, setNow] = useState(() => Date.now());
-  const [bestWpm, setBestWpm] = useState(() => readStoredNumber("layellie-typing-best"));
+  const [bestWpm, setBestWpm] = useState(() => readStoredNumber(BEST_SCORE_KEYS.typing));
 
   const inputRef = useRef(null);
   const snippet = SNIPPETS[snippetIndex];
@@ -442,7 +484,7 @@ function TypingGame({ lang, onExit }) {
       const finalWpm = Math.round((correct / 5) / (Math.max(250, stamp - start) / 60_000));
       if (finalWpm > bestWpm) {
         setBestWpm(finalWpm);
-        writeStoredNumber("layellie-typing-best", finalWpm);
+        writeStoredNumber(BEST_SCORE_KEYS.typing, finalWpm);
       }
     }
   };
@@ -464,7 +506,9 @@ function TypingGame({ lang, onExit }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 pb-2 text-xs">
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-accent">{t.typingTitle}</span>
+          <span data-game-title="" className="font-semibold text-accent">
+            {t.typingTitle}
+          </span>
           <span className="rounded border border-line px-1.5 py-0.5 text-[10px] text-faint">
             {snippet.lang}
           </span>
@@ -495,7 +539,9 @@ function TypingGame({ lang, onExit }) {
       <div className="rounded-xl border border-line bg-[#060608] p-4 md:p-5">
         <div
           aria-label="Code typing prompt"
-          className="select-none break-words font-mono text-sm leading-7 tracking-wide md:text-base"
+          className={`select-none break-words font-mono text-sm leading-7 tracking-wide ${
+            large ? "md:text-2xl md:leading-10" : "md:text-base"
+          }`}
         >
           {target.split("").map((char, i) => {
             let cls = "text-faint";
@@ -577,7 +623,8 @@ function TypingGame({ lang, onExit }) {
   );
 }
 
-export default function TerminalGames({ mode, lang = "tr", onExit }) {
-  if (mode === "snake") return <SnakeGame lang={lang} onExit={onExit} />;
-  return <TypingGame lang={lang} onExit={onExit} />;
+/** `large`: laptopun içindeki Oyunlar uygulaması; terminalde küçük durur. */
+export default function TerminalGames({ mode, lang = "tr", large = false, onExit }) {
+  const Game = mode === "snake" ? SnakeGame : TypingGame;
+  return <Game lang={lang} large={large} onExit={onExit} />;
 }

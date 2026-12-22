@@ -1,9 +1,13 @@
+import { readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { FAQ_CONTENT } from "../../src/content/faq.js";
 import { buildContentView } from "../../src/content/contentView.js";
 import {
   renderInitialShellHtml,
   renderLlmsTxt,
+  renderPage,
+  renderSitemapXml,
   renderStructuredData,
 } from "../../build/prerender-shell.js";
 import site from "../../src/content/site.json";
@@ -64,18 +68,71 @@ describe("FAQ content and structured data", () => {
     expect(llms).toContain("SHA-256");
   });
 
-  it("prerenders the Hero LCP banner card and synced mobile Hero spacing to prevent CLS", () => {
+  it("prerenders the laptop's place without the Discord card, and synced mobile Hero spacing to prevent CLS", () => {
     const shell = renderInitialShellHtml({
       identity: view.identity,
-      tr: view.content.tr,
+      t: view.content.tr,
       discordPresence: view.discordPresence,
     });
 
-    expect(shell).toContain('aria-label="Discord canlı profil kartı"');
-    expect(shell).toContain('src="/media/profile/banner/layellie-banner.webp"');
-    expect(shell).toContain('fetchpriority="high"');
-    expect(shell).toContain('width="324" height="108"');
+    expect(shell).toContain('data-hero-laptop="waiting"');
+    expect(shell).not.toContain("data-discord-presence");
+    expect(shell).not.toContain("layellie-banner");
     expect(shell).toContain('mt-2.5 text-sm leading-relaxed text-muted sm:text-base md:mt-3 md:text-lg');
+  });
+
+  it("gives each language its own page, with matching head, first screen and structured data", () => {
+    const template = readFileSync("index.html", "utf8");
+    const open = (lang) => new JSDOM(renderPage(template, view, lang)).window.document;
+    const read = (page) => {
+      const attribute = (selector, name) => page.querySelector(selector)?.getAttribute(name);
+      const graph = JSON.parse(page.querySelector('script[type="application/ld+json"]').textContent)["@graph"];
+      return {
+        lang: page.documentElement.lang,
+        title: page.title,
+        canonical: attribute('link[rel="canonical"]', "href"),
+        shared: attribute('meta[property="og:url"]', "content"),
+        image: attribute('meta[property="og:image"]', "content"),
+        role: page.querySelector("#root h2").textContent,
+        switchTo: page.querySelector('button[aria-label^="Dil"]').textContent,
+        profile: graph.find((node) => node["@type"] === "ProfilePage").url,
+        question: graph.find((node) => node["@type"] === "FAQPage").mainEntity[0].name,
+        alternates: [...page.querySelectorAll("link[hreflang]")].map((link) => [link.hreflang, link.href]),
+      };
+    };
+    const alternates = [
+      ["tr", "https://layellie.dev/"],
+      ["en", "https://layellie.dev/en/"],
+      ["x-default", "https://layellie.dev/"],
+    ];
+    const page = (lang, url, image, switchTo) => ({
+      lang,
+      title: `${view.identity.name} — ${view.content[lang].hero.role}`,
+      canonical: url,
+      shared: url,
+      image: `https://layellie.dev/${image}`,
+      role: view.content[lang].hero.role,
+      switchTo,
+      profile: url,
+      question: FAQ_CONTENT[lang].items[0].q,
+      alternates,
+    });
+    expect(read(open("tr"))).toEqual(page("tr", "https://layellie.dev/", "og.png?v=2", "EN"));
+    expect(read(open("en"))).toEqual(page("en", "https://layellie.dev/en/", "og-en.png", "TR"));
+
+    const english = open("en").head;
+    english.querySelector('script[type="application/ld+json"]').remove(); // okul adları Türkçe kalır
+    expect(english.innerHTML.replace(/<!--[\s\S]*?-->/g, "").replaceAll("Kaşmer", "")).not.toMatch(/[ığşçöüİĞŞÇÖÜ]/);
+  });
+
+  it("stops the build when a tag to translate is missing from index.html", () => {
+    const template = readFileSync("index.html", "utf8").replace('property="og:url"', 'property="og:x"');
+    expect(() => renderPage(template, view, "en")).toThrow(/og:url/);
+  });
+
+  it("lists both languages in the sitemap", () => {
+    const urls = [...renderSitemapXml("2026-12-22").matchAll(/<loc>([^<]+)/g)].map((match) => match[1]);
+    expect(urls).toEqual(["https://layellie.dev/", "https://layellie.dev/en/"]);
   });
 
   it("flows admin-edited site.json FAQ items into FAQPage JSON-LD and llms.txt", () => {

@@ -11,6 +11,6 @@
   </defs>
   <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)" stroke="#2c2c35" stroke-width="2.2"/>
   <rect x="3" y="3" width="58" height="58" rx="15" fill="url(#glow)"/>
-  <path d="M15 15.5h9.5v24h12.5V48H15V15.5Z" fill="#d6ff3f"/>
-  <circle cx="46.5" cy="43.5" r="5" fill="#f3f1ec"/>
+  <path d="M13 10.5H20.5V33.5L13 41ZM13 47L20.5 39.5V46H29L21.5 53.5H13ZM35 46H50V53.5H27.5Z" fill="#f3f1ec"/>
+  <path d="M23.5 10.5H31V23L23.5 30.5ZM23.5 36.5L31 29V35.5H39.5L32 43H23.5ZM45.5 35.5H50V43H38Z" fill="#d6ff3f"/>
 </svg>

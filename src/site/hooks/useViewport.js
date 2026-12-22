@@ -20,6 +20,20 @@ export function useNearViewport(ref, rootMargin = "600px 0px") {
   return near;
 }
 
+// Öğe ekrandan çıkınca `data-offscreen` alır; index.css içindeki sonsuz döngüleri o sürede durdurur.
+export function usePauseOffscreen(ref) {
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === "undefined") return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => node.toggleAttribute("data-offscreen", !entries.at(-1).isIntersecting),
+      { rootMargin: "100px" }, // görünmeden az önce yeniden başlasın
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [ref]);
+}
+
 // Scroll-spy: görünürdeki bölümün id'sini döndürür (aşamalı mount sonrası yeniden tarar).
 export function useScrollSpy(ids, rescanKey = 0) {
   const [active, setActive] = useState("");

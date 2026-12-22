@@ -47,12 +47,12 @@ function TimelineItem({ item, side }) {
   );
 }
 
-export function About() {
+export function About({ id = "hakkimda" }) {
   const { t } = useLang();
   const a = t.about;
   const timelineItems = Array.isArray(a.timeline) ? a.timeline : [];
   return (
-    <section id="hakkimda" className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
+    <section id={id} className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
       <Reveal>
         <SectionHeader index={a.index} title={a.title} kicker={a.kicker} />
       </Reveal>

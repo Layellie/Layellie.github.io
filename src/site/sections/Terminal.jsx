@@ -1,8 +1,11 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { IDENTITY } from "../../content/publicContent.js";
 import { fetchWorkerHealth } from "../../presence/systemStatus.js";
 import { useLang } from "../context/LangContext.jsx";
 import { SITE_BUILD, WRAP } from "../lib/browser.js";
+import { laptopArguments, laptopHelp, plain, runLaptopCommand } from "../lib/laptopCommands.js";
+import { useLaptop } from "../lib/laptopRemote.js";
 import { prefersReducedMotion } from "../lib/mediaPreferences.js";
 import { Reveal, SectionHeader } from "../components/UiPrimitives.jsx";
 
@@ -34,6 +37,7 @@ const QUICK_COMMANDS = [
   { cmd: "neofetch", label: "neofetch" },
   { cmd: "cat standby", label: "cat standby" },
   { cmd: "status", label: "status" },
+  { cmd: "laptop", label: "laptop" },
   { cmd: "snake", label: "snake" },
   { cmd: "typing", label: "typing" },
   { cmd: "help", label: "help" },
@@ -109,7 +113,8 @@ const TERMINAL_EXTRA_TEXT = {
   },
 };
 
-export function Terminal() {
+/** `onLaptop`: 3D laptop varsa terminal onun ekranında durur; laptopun içindeki uygulama bunu kapatır. */
+export function Terminal({ id = "terminal", onLaptop = true }) {
   const { t, lang } = useLang();
   const tt = t.terminal;
   const extra = TERMINAL_EXTRA_TEXT[lang] || TERMINAL_EXTRA_TEXT.tr;
@@ -133,7 +138,14 @@ export function Terminal() {
   const [histIdx, setHistIdx] = useState(-1);
   const [activeGame, setActiveGame] = useState(null);
   const [isStreaming, setIsStreaming] = useState(false);
+  const laptop = useLaptop();
+  const staged = onLaptop && Boolean(laptop); // terminal 3D laptopun ekranında mı
+  const remote = laptop?.remote ?? null;
+  // Laptop ekranı düz ve açık mı, kapağı ziyaretçi mi kapattı
+  const [screenState, setScreenState] = useState({ shown: true, shut: false });
 
+  const stageRef = useRef(null);
+  const screenRef = useRef(null);
   const bodyRef = useRef(null);
   const inputRef = useRef(null);
   const streamTimerRef = useRef(null);
@@ -160,6 +172,16 @@ export function Terminal() {
 
   useEffect(() => () => stopStream(), []);
 
+  // Laptop bu bölüme yaklaşılınca kendisi gelir, hero'ya dönülünce geri gider
+  useEffect(() => {
+    if (!staged || !remote) return undefined;
+    const detach = remote.attachStage(stageRef.current, screenRef.current, setScreenState);
+    return () => {
+      detach();
+      setScreenState({ shown: true, shut: false });
+    };
+  }, [staged, remote]);
+
   // Her yeni kullanıcı çıktısında en alta kaydır (ilk mount'ta forced reflow yaratma).
   useEffect(() => {
     if (lines === bootLines) return;
@@ -183,6 +205,9 @@ export function Terminal() {
     const [name, ...rest] = trimmed.toLowerCase().split(/\s+/);
     const arg = rest.join(" ");
 
+    const laptopLines = runLaptopCommand(name, rest, lang, remote);
+    if (laptopLines) return laptopLines;
+
     switch (name) {
       case "help":
         return [
@@ -190,6 +215,7 @@ export function Terminal() {
           ...TERMINAL_CMDS.map((c) =>
             out(`  ${c.padEnd(11)} ${tt.cmds[c] || extra.cmds[c] || ""}`),
           ),
+          ...laptopHelp(lang).map(([word, note]) => out(`  ${word.padEnd(11)} ${note}`)),
         ];
       case "neofetch": {
         const stackSummary = t.skills.languages.slice(0, 6).map((l) => l.name).join(", ");
@@ -436,8 +462,14 @@ export function Terminal() {
       e.preventDefault();
       const parts = input.trimStart().split(/\s+/);
       if (parts.length === 1 && parts[0]) {
-        const match = TERMINAL_CMDS.find((c) => c.startsWith(parts[0].toLowerCase()));
-        if (match) setInput(match === "cat" || match === "open" ? `${match} ` : match);
+        const commands = [...TERMINAL_CMDS, ...laptopHelp(lang).map(([word]) => word)];
+        const match = commands.find((c) => plain(c).startsWith(plain(parts[0])));
+        const takesArgument = match === "cat" || match === "open" || laptopArguments(match ?? "", lang).length;
+        if (match) setInput(takesArgument ? `${match} ` : match);
+      } else if (parts.at(-1) && laptopArguments(parts[0], lang).length) {
+        const word = plain(parts.pop());
+        const match = laptopArguments(parts[0], lang).find((item) => plain(item).startsWith(word));
+        if (match) setInput([...parts, match].join(" "));
       } else if (
         parts.length === 2 &&
         (parts[0].toLowerCase() === "cat" || parts[0].toLowerCase() === "open")
@@ -477,120 +509,167 @@ export function Terminal() {
     link: "text-ink/70",
   };
 
+  const titleBar = (
+    <div data-terminal-title=""
+      className="flex items-center gap-3 border-b border-line bg-surface/80 px-4 py-3">
+      <div className="flex items-center gap-2">
+        <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
+        <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
+        <span className="h-3 w-3 rounded-full bg-[#28c840]" />
+      </div>
+      <span className="mx-auto select-none font-mono text-xs text-faint">
+        {tt.user}@{tt.host}: ~
+      </span>
+    </div>
+  );
+
+  const quickCommands = (
+    <div
+      role="group"
+      aria-label={lang === "tr" ? "Hızlı terminal komutları" : "Quick terminal commands"}
+      className={`flex flex-wrap items-center gap-2 ${
+        staged ? "mt-10 justify-center" : "border-b border-line/70 bg-canvas/55 px-4 py-2.5"
+      }`}
+    >
+      <span className="font-mono text-[10px] uppercase tracking-wider text-faint">
+        {lang === "tr" ? "Hızlı:" : "Quick:"}
+      </span>
+      {QUICK_COMMANDS.map((item) => (
+        <button
+          key={item.cmd}
+          type="button"
+          onClick={() => {
+            if (activeGame) setActiveGame(null);
+            executeCommand(item.cmd);
+          }}
+          className="rounded-full border border-line bg-surface/70 px-2.5 py-1 font-mono text-[11px] text-muted transition-colors hover:border-accent/45 hover:bg-elevated hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const body = (
+    <div
+      ref={bodyRef}
+      data-terminal-body=""
+      onClick={() => {
+        if (!activeGame) inputRef.current?.focus();
+      }}
+      className="h-[340px] cursor-text overflow-y-auto p-4 font-mono text-[13px] leading-relaxed md:h-[400px] md:p-5"
+    >
+      {activeGame ? (
+        <Suspense
+          fallback={
+            <div className="flex h-full items-center justify-center text-xs text-accent">
+              {extra.loadingGame}
+            </div>
+          }
+        >
+          <TerminalGames
+            mode={activeGame}
+            lang={lang}
+            onExit={(summary) => {
+              setActiveGame(null);
+              if (summary) {
+                setLines((prev) => [...prev, out(summary, "muted")]);
+              }
+              requestAnimationFrame(() => inputRef.current?.focus());
+            }}
+          />
+        </Suspense>
+      ) : (
+        <>
+          {lines.map((l, i) =>
+            l.tone === "cmd" ? (
+              <div key={i} className="flex gap-2 break-all">
+                <span className="shrink-0 text-accent">{prompt}</span>
+                <span className="text-ink">{l.text}</span>
+              </div>
+            ) : (
+              <div
+                key={i}
+                className={`whitespace-pre-wrap break-words ${
+                  toneClass[l.tone] || "text-muted"
+                }`}
+              >
+                {renderTerminalLineText(l.text)}
+              </div>
+            ),
+          )}
+
+          <div className="flex items-center gap-2">
+            <span className="shrink-0 text-accent">{prompt}</span>
+            <input
+              ref={inputRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={onKeyDown}
+              spellCheck={false}
+              autoComplete="off"
+              autoCapitalize="off"
+              aria-label="terminal"
+              className="flex-1 bg-transparent text-ink caret-accent outline-none"
+            />
+            {isStreaming && (
+              <span
+                aria-hidden="true"
+                className="h-3.5 w-1.5 shrink-0 animate-pulse rounded-[1px] bg-accent/80"
+              />
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+
   return (
-    <section id="terminal" className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
+    <section id={id} className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
       <Reveal>
         <SectionHeader index={tt.index} title={tt.title} kicker={tt.kicker} />
       </Reveal>
 
-      <Reveal y={36} delay={0.05}>
-        <div className="mt-10 overflow-hidden rounded-2xl border border-line bg-[#0b0b0e] shadow-[0_30px_80px_-40px_rgba(0,0,0,0.9)]">
-          <div className="flex items-center gap-3 border-b border-line bg-surface/80 px-4 py-3">
-            <div className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
-              <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
-              <span className="h-3 w-3 rounded-full bg-[#28c840]" />
+      {staged ? (
+        <>
+          <Reveal y={36} delay={0.05}>
+            {quickCommands}
+          </Reveal>
+          <div ref={stageRef} className="terminal-stage">
+            <div aria-hidden className="hero-laptop-glow terminal-stage-glow" />
+            <div
+              ref={screenRef}
+              className="terminal-screen"
+              data-shown={screenState.shown}
+              inert={screenState.shut ? "" : undefined}
+            >
+              {titleBar}
+              {body}
             </div>
-            <span className="mx-auto select-none font-mono text-xs text-faint">
-              {tt.user}@{tt.host}: ~
-            </span>
-          </div>
-
-          <div
-            role="group"
-            aria-label={lang === "tr" ? "Hızlı terminal komutları" : "Quick terminal commands"}
-            className="flex flex-wrap items-center gap-2 border-b border-line/70 bg-canvas/55 px-4 py-2.5"
-          >
-            <span className="font-mono text-[10px] uppercase tracking-wider text-faint">
-              {lang === "tr" ? "Hızlı:" : "Quick:"}
-            </span>
-            {QUICK_COMMANDS.map((item) => (
+            {screenState.shut && (
               <button
-                key={item.cmd}
                 type="button"
+                autoFocus
                 onClick={() => {
-                  if (activeGame) setActiveGame(null);
-                  executeCommand(item.cmd);
+                  flushSync(() => remote.lid(false)); // terminal yeniden odaklanabilir olsun
+                  inputRef.current?.focus({ preventScroll: true });
                 }}
-                className="rounded-full border border-line bg-surface/70 px-2.5 py-1 font-mono text-[11px] text-muted transition-colors hover:border-accent/45 hover:bg-elevated hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                className="terminal-stage-open"
               >
-                {item.label}
+                {lang === "tr" ? "Kapağı aç" : "Open the lid"}
               </button>
-            ))}
-          </div>
-
-          <div
-            ref={bodyRef}
-            onClick={() => {
-              if (!activeGame) inputRef.current?.focus();
-            }}
-            className="h-[340px] cursor-text overflow-y-auto p-4 font-mono text-[13px] leading-relaxed md:h-[400px] md:p-5"
-          >
-            {activeGame ? (
-              <Suspense
-                fallback={
-                  <div className="flex h-full items-center justify-center text-xs text-accent">
-                    {extra.loadingGame}
-                  </div>
-                }
-              >
-                <TerminalGames
-                  mode={activeGame}
-                  lang={lang}
-                  onExit={(summary) => {
-                    setActiveGame(null);
-                    if (summary) {
-                      setLines((prev) => [...prev, out(summary, "muted")]);
-                    }
-                    requestAnimationFrame(() => inputRef.current?.focus());
-                  }}
-                />
-              </Suspense>
-            ) : (
-              <>
-                {lines.map((l, i) =>
-                  l.tone === "cmd" ? (
-                    <div key={i} className="flex gap-2 break-all">
-                      <span className="shrink-0 text-accent">{prompt}</span>
-                      <span className="text-ink">{l.text}</span>
-                    </div>
-                  ) : (
-                    <div
-                      key={i}
-                      className={`whitespace-pre-wrap break-words ${
-                        toneClass[l.tone] || "text-muted"
-                      }`}
-                    >
-                      {renderTerminalLineText(l.text)}
-                    </div>
-                  ),
-                )}
-
-                <div className="flex items-center gap-2">
-                  <span className="shrink-0 text-accent">{prompt}</span>
-                  <input
-                    ref={inputRef}
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={onKeyDown}
-                    spellCheck={false}
-                    autoComplete="off"
-                    autoCapitalize="off"
-                    aria-label="terminal"
-                    className="flex-1 bg-transparent text-ink caret-accent outline-none"
-                  />
-                  {isStreaming && (
-                    <span
-                      aria-hidden="true"
-                      className="h-3.5 w-1.5 shrink-0 animate-pulse rounded-[1px] bg-accent/80"
-                    />
-                  )}
-                </div>
-              </>
             )}
           </div>
-        </div>
-      </Reveal>
+        </>
+      ) : (
+        <Reveal y={36} delay={0.05}>
+          <div className="mt-10 overflow-hidden rounded-2xl border border-line bg-[#0b0b0e] shadow-[0_30px_80px_-40px_rgba(0,0,0,0.9)]">
+            {titleBar}
+            {quickCommands}
+            {body}
+          </div>
+        </Reveal>
+      )}
     </section>
   );
 }

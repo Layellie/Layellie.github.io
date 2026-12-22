@@ -12,6 +12,7 @@ import { renderNoScriptSummary } from "../../build/prerender-shell.js";
 import { runViewTransition } from "../../src/site/lib/viewTransition.js";
 import { useModalDialog } from "../../src/site/hooks/useModalDialog.js";
 import { Reveal } from "../../src/site/components/UiPrimitives.jsx";
+import { usePauseOffscreen } from "../../src/site/hooks/useViewport.js";
 import { summarizeRepoLanguages } from "../../src/site/sections/Projects.jsx";
 
 let reducedMotionMatches = false;
@@ -101,7 +102,7 @@ describe("portfolio content hygiene", () => {
 
   it("derives active roles dynamically in noscript summary", () => {
     const view = buildContentView(portfolioFiles, { includeVisual: false });
-    const html = renderNoScriptSummary({ identity: view.identity, tr: view.content.tr });
+    const html = renderNoScriptSummary({ identity: view.identity, t: view.content.tr });
     expect(html).toContain("Admongrel");
     expect(html).toContain("14 doğrulanmış sertifika");
   });
@@ -125,6 +126,73 @@ describe("public site accessibility and language behavior", () => {
     expect(document.documentElement.lang).toBe("en");
     expect(document.title).toBe("Samet Kaşmer — Full-Stack Developer & Systems Engineer");
     expect(screen.getByRole("link", { name: "Skip to main content" })).toBeTruthy();
+  });
+
+  it("puts the chosen language back in the address when the browser returns to an older one", () => {
+    window.history.replaceState(null, "", "/en/");
+    render(<App />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Dil değiştir / Switch language" })[0]);
+    expect(window.location.pathname).toBe("/");
+
+    window.history.replaceState(null, "", "/en/"); // laptoptan çıkınca girişteki adres
+    fireEvent.popState(window);
+    expect(document.documentElement.lang).toBe("tr");
+    expect(window.location.pathname).toBe("/");
+  });
+
+  it("moves old language links to the new address and remembers only a language chosen with the button", () => {
+    const canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    canonical.href = "https://layellie.dev/";
+    document.head.append(canonical);
+    window.localStorage.removeItem("lang");
+    window.history.replaceState(null, "", "/?lang=en&utm_source=x#projeler");
+    render(<App />);
+    const address = () => window.location.pathname + window.location.search + window.location.hash;
+    expect(address()).toBe("/en/?utm_source=x#projeler");
+    expect(canonical.href).toBe("https://layellie.dev/en/");
+    expect(window.localStorage.getItem("lang")).toBeNull();
+
+    const button = () => screen.getAllByRole("button", { name: "Dil değiştir / Switch language" })[0];
+    fireEvent.click(button());
+    expect(address()).toBe("/?utm_source=x#projeler");
+    expect(canonical.href).toBe("https://layellie.dev/");
+    expect(window.localStorage.getItem("lang")).toBe("tr");
+
+    fireEvent.click(button());
+    expect(address()).toBe("/en/?utm_source=x#projeler");
+    expect(window.localStorage.getItem("lang")).toBe("en");
+
+    canonical.remove();
+    window.localStorage.removeItem("lang");
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("stays Turkish after a reload when a Turkish link was opened by someone who had chosen English", () => {
+    window.localStorage.setItem("lang", "en");
+    window.history.replaceState(null, "", "/tr/");
+    render(<App />);
+    expect(window.location.pathname).toBe("/");
+    cleanup();
+    render(<App />); // aynı adresle yeniden yükleme
+    expect(document.documentElement.lang).toBe("tr");
+    expect(window.location.pathname).toBe("/");
+  });
+
+  it("leaves Escape to a window opened above the skill panel", () => {
+    const { container } = render(<App />);
+    fireEvent.click(container.querySelector("#yetenekler button[aria-pressed]"));
+    const panel = () => screen.queryByRole("button", { name: "Paneli kapat" });
+    expect(panel()).toBeTruthy();
+
+    const above = document.createElement("dialog");
+    above.setAttribute("open", "");
+    document.body.append(above);
+    expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(true); // engellenmedi
+    expect(panel()).toBeTruthy();
+    above.remove();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(panel()).toBeNull();
   });
 
   it("opens 30s Quick Summary in a native dialog and restores focus on Escape", async () => {
@@ -379,6 +447,37 @@ describe("interactive project visuals and view transitions", () => {
     } finally {
       globalThis.IntersectionObserver = OrigIO;
     }
+  });
+
+  it("marks a block as off screen only while it is out of view, and stops watching on unmount", () => {
+    let notify;
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback) {
+          notify = callback;
+        }
+        observe() {}
+        disconnect = disconnect;
+      },
+    );
+    const Block = () => {
+      const ref = useRef(null);
+      usePauseOffscreen(ref);
+      return <div ref={ref} />;
+    };
+    const { container, unmount } = render(<Block />);
+    const paused = () => container.firstChild.hasAttribute("data-offscreen");
+    expect(paused()).toBe(false);
+    notify([{ isIntersecting: false }]);
+    expect(paused()).toBe(true);
+    // Hızlı kaydırmada iki değişiklik birlikte gelir, sonuncusu geçerlidir
+    notify([{ isIntersecting: false }, { isIntersecting: true }]);
+    expect(paused()).toBe(false);
+    unmount();
+    expect(disconnect).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
   });
 
   it("renders section header draw lines, hero lantern, contact parallax lines, and dual-layer project parallax", async () => {

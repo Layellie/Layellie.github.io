@@ -8,26 +8,33 @@ import { isAutomatedBrowser, whenIdle } from "../lib/browser.js";
 
 const DISCORD_POLL_MS = 60_000;
 
+let istanbulClock; // kurması pahalı (yavaş telefonda ~20 ms), bir kez kurulur
+
 export function formatIstanbulClock(date = new Date()) {
   try {
-    return new Intl.DateTimeFormat("tr-TR", {
+    istanbulClock ??= new Intl.DateTimeFormat("tr-TR", {
       timeZone: "Europe/Istanbul",
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
-    }).format(date);
+    });
+    return istanbulClock.format(date);
   } catch {
     return "";
   }
 }
 
 export function useIstanbulClock(active) {
-  const [clock, setClock] = useState(() => (active ? formatIstanbulClock() : ""));
+  const [clock, setClock] = useState("");
   useEffect(() => {
     if (!active) return undefined;
-    setClock(formatIstanbulClock());
-    const id = window.setInterval(() => setClock(formatIstanbulClock()), 30_000);
-    return () => window.clearInterval(id);
+    const update = () => setClock(formatIstanbulClock());
+    const cancelIdle = whenIdle(update); // ilk çizimi bekletmesin; saat ancak laptop gelince görünür
+    const id = window.setInterval(update, 30_000);
+    return () => {
+      cancelIdle();
+      window.clearInterval(id);
+    };
   }, [active]);
   return clock;
 }

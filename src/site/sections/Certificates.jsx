@@ -250,7 +250,7 @@ export function CertificateCard({ cert, labels, onSelect }) {
   );
 }
 
-export function Certificates() {
+export function Certificates({ id = "sertifikalar" }) {
   const { t, lang } = useLang();
   const c = t.certificates;
   const scrollerRef = useRef(null);
@@ -442,7 +442,7 @@ export function Certificates() {
   );
 
   return (
-    <section id="sertifikalar" className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
+    <section id={id} className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
       <Reveal>
         <SectionHeader index={c.index} title={c.title} kicker={c.kicker} />
       </Reveal>
