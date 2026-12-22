@@ -436,6 +436,8 @@ export function inlineAndPrerenderShellPlugin() {
             html = html.replace("<style>html{background:#08080a;color-scheme:dark}</style>", "");
             html = html.replace(linkRegex, `<style>html{background:#08080a;color-scheme:dark}${cssText}</style>`);
             delete bundle[fileName];
+            // Sonradan inen parçalar silinen dosyayı istemesin; Vite indirme listesini bundan sonra yazar
+            for (const chunk of Object.values(bundle)) chunk.viteMetadata?.importedCss.delete(fileName);
           }
         }
       }
