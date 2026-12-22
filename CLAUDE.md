@@ -28,6 +28,7 @@ Kişisel portfolyo sitesi (GitHub Pages) ve onu yöneten admin paneli (Cloudflar
 - İçerik `src/content/*.json`'dadır, metin koda gömülmez. Alanlar Türkçe ve İngilizce birlikte girilir. Yeni alan: önce `schemas.js`, sonra admin paneli.
 - Her dilin kendi adresi vardır: Türkçe `/`, İngilizce `/en/` (`LANG_PATHS`, `src/site/lib/browser.js`). Adres dili belirler; eski `?lang=` linkleri de çalışır. İngilizce sayfanın `<head>`'ini `build/prerender-shell.js` (`renderPage`) `index.html`'den üretir. İngilizce link önizleme resmi `public/og-en.png`, elle hazırlanır.
 - Zod sitenin ilk paketine girmemeli (şimdi yalnızca sonradan yüklenen proje mockup'ında var). Site içeriği `publicContent.js`'ten okur.
+- `lazy(...)` ile sonradan inen parçayı `LazyBoundary` ile sar (`src/site/components/LazyBoundary.jsx`). Yalın `Suspense` içinde parça inemezse bütün site siyah kalır; yayın sonrası açık kalmış sekmede olur.
 - Framer Motion yalnızca admin içindir. Sitede animasyon CSS ile yapılır.
 - `build/prerender-shell.js` hero'nun ilk HTML'ini üretir. `Hero.jsx` ya da `Navbar.jsx`'in ilk görünümü değişince orası da değişmeli, yoksa açılışta sıçrama olur.
 - Tailwind yalnızca listelenen dosyaları tarar (`vite.config.js`, `vite.admin.config.js`). Yeni dosyanın sınıfları çalışmıyorsa önce o listeye bak.

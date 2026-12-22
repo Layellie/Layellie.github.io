@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { IDENTITY } from "../../content/publicContent.js";
 import { fetchWorkerHealth } from "../../presence/systemStatus.js";
@@ -7,6 +7,7 @@ import { SITE_BUILD, WRAP } from "../lib/browser.js";
 import { laptopArguments, laptopHelp, plain, runLaptopCommand } from "../lib/laptopCommands.js";
 import { useLaptop } from "../lib/laptopRemote.js";
 import { prefersReducedMotion } from "../lib/mediaPreferences.js";
+import { LazyBoundary, loadFailedText } from "../components/LazyBoundary.jsx";
 import { Reveal, SectionHeader } from "../components/UiPrimitives.jsx";
 
 // Terminal mini oyunları (snake / typing) yalnızca kullanıcı komut girdiğinde yüklenir.
@@ -550,6 +551,12 @@ export function Terminal({ id = "terminal", onLaptop = true }) {
     </div>
   );
 
+  const closeGame = (line) => {
+    setActiveGame(null);
+    if (line) setLines((prev) => [...prev, line]);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
   const body = (
     <div
       ref={bodyRef}
@@ -560,8 +567,9 @@ export function Terminal({ id = "terminal", onLaptop = true }) {
       className="h-[340px] cursor-text overflow-y-auto p-4 font-mono text-[13px] leading-relaxed md:h-[400px] md:p-5"
     >
       {activeGame ? (
-        <Suspense
-          fallback={
+        <LazyBoundary
+          onFail={() => closeGame(out(loadFailedText(lang), "error"))}
+          loading={
             <div className="flex h-full items-center justify-center text-xs text-accent">
               {extra.loadingGame}
             </div>
@@ -570,15 +578,9 @@ export function Terminal({ id = "terminal", onLaptop = true }) {
           <TerminalGames
             mode={activeGame}
             lang={lang}
-            onExit={(summary) => {
-              setActiveGame(null);
-              if (summary) {
-                setLines((prev) => [...prev, out(summary, "muted")]);
-              }
-              requestAnimationFrame(() => inputRef.current?.focus());
-            }}
+            onExit={(summary) => closeGame(summary && out(summary, "muted"))}
           />
-        </Suspense>
+        </LazyBoundary>
       ) : (
         <>
           {lines.map((l, i) =>

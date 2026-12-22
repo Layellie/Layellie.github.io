@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, RotateCw } from "lucide-react";
 import { useLang } from "../context/LangContext.jsx";
 import {
   useMagnetic,
@@ -82,6 +82,10 @@ export function ObfuscatedEmail({ email, className = "" }) {
   );
 }
 
+/**
+ * Ekrana girince kayarak belirir. `rootMargin` ne kadarı girince başlayacağıdır: dikey piksel ver, yanları 0 bırak.
+ * Yandan gelen kart dar ekranda beklerken büyük ölçüde dışarıdadır; yan pay ya da alan oranı istenirse hiç belirmez.
+ */
 export function Reveal({
   children,
   className = "",
@@ -91,8 +95,7 @@ export function Reveal({
   y = 28,
   x = 0,
   once = false,
-  rootMargin = "-80px",
-  threshold = 0,
+  rootMargin = "-80px 0px",
 }) {
   const ref = useRef(null);
   const [inView, setInView] = useState(() => typeof IntersectionObserver === "undefined");
@@ -112,11 +115,11 @@ export function Reveal({
           setInView(false);
         }
       },
-      { rootMargin, threshold },
+      { rootMargin },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [once, rootMargin, threshold]);
+  }, [once, rootMargin]);
 
   return (
     <div
@@ -406,7 +409,7 @@ export function ToastHost() {
       if (!message) return;
       const duration = Number(event?.detail?.duration) || 2400;
       if (timerRef.current) window.clearTimeout(timerRef.current);
-      setToast({ id: Date.now(), message });
+      setToast({ id: Date.now(), message, failed: event.detail.failed === true });
       timerRef.current = window.setTimeout(() => {
         timerRef.current = null;
         const el = hostRef.current;
@@ -453,9 +456,9 @@ export function ToastHost() {
     >
       <div className="inline-flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-full border border-accent/45 bg-[#0c0c0f]/95 px-4 py-2.5 text-xs font-medium text-ink shadow-[0_18px_40px_-14px_rgba(0,0,0,0.92)] backdrop-blur-md">
         <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
-          <SpriteIcon id="check" className="h-3 w-3" />
+          {toast.failed ? <RotateCw className="h-3 w-3" aria-hidden /> : <SpriteIcon id="check" className="h-3 w-3" />}
         </span>
-        <span className="truncate">{toast.message}</span>
+        <span className={toast.failed ? "text-balance" : "truncate"}>{toast.message}</span>
       </div>
     </div>
   );

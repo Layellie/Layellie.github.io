@@ -310,8 +310,7 @@ export function Skills({ id = "yetenekler" }) {
               ease="cubic-bezier(0.22, 0.88, 0.28, 1)"
               y={0}
               x={i % 2 === 0 ? -120 : 120}
-              rootMargin="-40px"
-              threshold={0.12}
+              rootMargin="-70px 0px"
             >
               <TiltCard maxTilt={5} className="h-full rounded-2xl">
                 <FeatureCard
@@ -352,8 +351,7 @@ export function Skills({ id = "yetenekler" }) {
                 ease="cubic-bezier(0.22, 0.88, 0.28, 1)"
                 y={0}
                 x={slideX}
-                rootMargin="-40px"
-                threshold={0.1}
+                rootMargin="-55px 0px"
                 className={skillWidthClass(l.width)}
               >
                 <SkillTile

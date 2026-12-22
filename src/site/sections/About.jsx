@@ -82,8 +82,7 @@ export function About({ id = "hakkimda" }) {
           x={96}
           duration={1.6}
           ease="cubic-bezier(0.22, 0.88, 0.28, 1)"
-          rootMargin="-40px"
-          threshold={0.12}
+          rootMargin="-90px 0px"
           className="lg:col-span-5"
         >
           <SpotlightGroup className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">

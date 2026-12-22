@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles, Users } from "lucide-react";
 import { githubRepositoryName, selectMoreGithubRepositories } from "../../content/githubUrls.js";
 import { IDENTITY, portfolioFiles } from "../../content/publicContent.js";
@@ -9,6 +9,7 @@ import { useNearViewport } from "../hooks/useViewport.js";
 import { WRAP, formatRelativePush, isAutomatedBrowser } from "../lib/browser.js";
 import { prefersReducedMotion } from "../lib/mediaPreferences.js";
 import { runViewTransition } from "../lib/viewTransition.js";
+import { LazyBoundary, LoadFailed } from "../components/LazyBoundary.jsx";
 import {
   MagneticButton,
   Reveal,
@@ -27,9 +28,9 @@ function DeferredProjectVisual(props) {
   const ref = useRef(null);
   const near = useNearViewport(ref, "900px 0px");
 
-  const placeholder = (
-    <div aria-hidden className="aspect-[4/3] w-full rounded-2xl border border-line bg-elevated/60" />
-  );
+  const frame = "aspect-[4/3] w-full rounded-2xl border border-line bg-elevated/60";
+  const placeholder = <div aria-hidden className={frame} />;
+  const failed = <LoadFailed className={frame} />;
 
   // Dekoratif proje mockup'ları bölüm görüş alanına yaklaşırken (900px önce)
   // ayrı chunk'tan yüklenir; metin ve SEO bağlantıları ilk boyamada hazırdır.
@@ -37,9 +38,9 @@ function DeferredProjectVisual(props) {
     return (
       <div ref={ref}>
         {near ? (
-          <Suspense fallback={placeholder}>
+          <LazyBoundary loading={placeholder} failed={failed}>
             <LegacyProjectVisual componentId={reference.componentId} mock={mock} lang={lang} />
-          </Suspense>
+          </LazyBoundary>
         ) : (
           placeholder
         )}
@@ -50,9 +51,9 @@ function DeferredProjectVisual(props) {
   return (
     <div ref={ref}>
       {near ? (
-        <Suspense fallback={placeholder}>
+        <LazyBoundary loading={placeholder} failed={failed}>
           <ProjectVisual {...props} />
-        </Suspense>
+        </LazyBoundary>
       ) : (
         placeholder
       )}
@@ -708,8 +709,7 @@ function ProjectCard({
       x={reverse ? 180 : -180}
       duration={1.85}
       ease="cubic-bezier(0.22, 0.88, 0.28, 1)"
-      rootMargin="-40px"
-      threshold={0.12}
+      rootMargin="-120px 0px"
     >
       <TiltCard maxTilt={3} className="rounded-3xl">
         <article

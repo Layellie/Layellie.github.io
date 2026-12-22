@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   Award,
@@ -24,6 +24,7 @@ import { LangSwitch } from "../sections/Navbar.jsx";
 import { Projects } from "../sections/Projects.jsx";
 import { Skills } from "../sections/Skills.jsx";
 import { Terminal } from "../sections/Terminal.jsx";
+import { LazyBoundary, LoadFailed } from "./LazyBoundary.jsx";
 import { SpriteIcon } from "./UiPrimitives.jsx";
 
 // Oyunların kodu uygulama ilk açıldığında iner
@@ -32,9 +33,9 @@ const LaptopGames = lazy(() => import("./LaptopGames.jsx"));
 function Games() {
   const { lang } = useLang();
   return (
-    <Suspense fallback={null}>
+    <LazyBoundary failed={<LoadFailed className="h-full" />}>
       <LaptopGames lang={lang} />
-    </Suspense>
+    </LazyBoundary>
   );
 }
 
