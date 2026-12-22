@@ -1,9 +1,10 @@
-import { Suspense, lazy, startTransition, useEffect, useRef, useState } from "react";
+import { lazy, startTransition, useEffect, useRef, useState } from "react";
 import { recordPortfolioVisit } from "./analytics/visitor.js";
 // Public site: içerik build sırasında doğrulanıp hazır JSON olarak gömülür (bkz. build/precomputed-content.js),
 // bu yüzden Zod ve çalışma zamanı şema ayrıştırması ilk JS paketine girmez.
 import { CONTENT, IDENTITY } from "./content/publicContent.js";
 import { LangCtx, useLang } from "./site/context/LangContext.jsx";
+import { showToast } from "./site/lib/toast.js";
 import { runViewTransition } from "./site/lib/viewTransition.js";
 import {
   LANG_PATHS,
@@ -16,6 +17,7 @@ import {
   skillWidthClass,
   whenIdle,
 } from "./site/lib/browser.js";
+import { LazyBoundary, loadFailedText } from "./site/components/LazyBoundary.jsx";
 import { BackToTop, IconSprite, ScrollProgress, ToastHost } from "./site/components/UiPrimitives.jsx";
 import { Navbar } from "./site/sections/Navbar.jsx";
 import { DiscordProfileCard, Hero, HeroBackdrop } from "./site/sections/Hero.jsx";
@@ -46,6 +48,12 @@ const CommandPaletteOverlay = lazy(() =>
 const QuickSummaryOverlay = lazy(() =>
   import("./components/PortfolioOverlays.jsx").then((m) => ({ default: m.QuickSummaryOverlay })),
 );
+
+// Pencere hiç açılmadığı için yerinde mesaj gösterilemez; düğme de bir sonraki basışta yeniden denemeli
+function reportOverlayFailure(lang, setOpen) {
+  setOpen(false);
+  showToast(loadFailedText(lang), { duration: 6000, failed: true });
+}
 
 function CommandPalette() {
   const { t, lang, setLang } = useLang();
@@ -83,7 +91,7 @@ function CommandPalette() {
   if (!open) return null;
 
   return (
-    <Suspense fallback={null}>
+    <LazyBoundary onFail={() => reportOverlayFailure(lang, setOpen)}>
       <CommandPaletteOverlay
         t={t}
         lang={lang}
@@ -93,7 +101,7 @@ function CommandPalette() {
         returnFocusRef={invokerRef}
         onClose={() => setOpen(false)}
       />
-    </Suspense>
+    </LazyBoundary>
   );
 }
 
@@ -122,7 +130,7 @@ function QuickSummaryModal() {
   if (!open) return null;
 
   return (
-    <Suspense fallback={null}>
+    <LazyBoundary onFail={() => reportOverlayFailure(lang, setOpen)}>
       <QuickSummaryOverlay
         t={t}
         lang={lang}
@@ -131,7 +139,7 @@ function QuickSummaryModal() {
         autoPrint={autoPrint}
         onClose={() => setOpen(false)}
       />
-    </Suspense>
+    </LazyBoundary>
   );
 }
 
