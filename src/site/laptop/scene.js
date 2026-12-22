@@ -153,12 +153,16 @@ export async function mountLaptop(host, options) {
   const assets = await loadAssets(options.avatarPath);
   if (options.signal.aborted) return null;
 
-  const renderer = new WebGLRenderer({
+  // Bağlam burada açılır: three.js açamayınca konsola hata yazıyor, oysa kart göstermek beklenen durum
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("webgl2", {
     antialias: true,
     alpha: true,
     // Ekran kartı yoksa (yazılımla çizim) sayfayı yavaşlatmaktansa normal kart kalsın
     failIfMajorPerformanceCaveat: true,
   });
+  if (!context) throw new Error("Ekran kartı 3D çizime izin vermiyor");
+  const renderer = new WebGLRenderer({ canvas, context });
   try {
     return await buildLaptop(host, renderer, assets, options);
   } catch (error) {
