@@ -35,6 +35,9 @@ const LETTER_GAP = 0.06;
 const DETAILS = [1.8, 2.2];
 export const BOOT_SECONDS = DETAILS[1];
 
+// Ekran koruyucuda ad küçülür, gezegenin üstünde durur
+const SAVER_TITLE = { y: 58, scale: 1.1 };
+
 const LINE_SECONDS = 5; // alt satırda her içeriğin durma süresi
 const ROLL_SECONDS = 0.7; // birinden öbürüne kayma süresi
 
@@ -257,6 +260,24 @@ export function createGlass({ backdrop, tickerCanvas }) {
       cover.visible = false;
       for (const { mesh } of stripes) mesh.visible = false;
       showTitle(true);
+    },
+
+    /**
+     * Ekran koruyucuyu her şeyin üstüne ekler.
+     * @returns {(alpha: number) => void} Görünürlüğü ayarlar: 0 kapalı, 1 tam açık
+     */
+    addSaver(map) {
+      const picture = plane(0, 0, W, H, map);
+      const title = WORDMARK.letters.flatMap(({ path, accent, center }) =>
+        [shape(path, INK, center, middle), accent && shape(accent, LIME, center, middle)]
+          .filter(Boolean)
+          .map((mesh) => ({ mesh, x: W / 2 + (center - WORDMARK.width / 2) * SAVER_TITLE.scale })),
+      );
+      return (alpha) => {
+        picture.visible = alpha > 0;
+        picture.material.opacity = alpha;
+        for (const { mesh, x } of title) place(mesh, x, SAVER_TITLE.y, SAVER_TITLE.scale, brand ? alpha : 0);
+      };
     },
 
     /** Ekrana girilince ad sayfadaki yazıya devredilir, çıkınca geri gelir. */

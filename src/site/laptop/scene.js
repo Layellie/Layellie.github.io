@@ -18,6 +18,7 @@ import {
 import { bootPose, closingPose, fitScale, laptopPoses, lidZoom, smooth } from "./fit.js";
 import { OPEN_ANGLE, createLaptop, createStudio } from "./model.js";
 import { BOOT_SECONDS, createGlass, tickerRow } from "./glass.js";
+import { createIdleClock } from "./idle.js";
 import { createQualityGovernor } from "./quality.js";
 import { createScreen } from "./screen.js";
 
@@ -40,6 +41,8 @@ const STAGE_OPEN = 0.5; // laptopun üstü pencerenin bu kadarına çıkınca ka
 const STAGE_CLOSE = 0.55; // sayfa ilerleyip laptopun yalnızca bu kadarı kalınca kapanır
 const TURN_SECONDS = 2; // "döndür" komutunun orada attırdığı tam tur
 const TURN_DIP = 0.36; // dönerken köşeler kameraya yaklaşır; kesilmesin diye laptop bu kadar geri çekilir
+const SAVER_IN = 0.8; // ekran koruyucunun belirme ve dokununca sönme süresi
+const SAVER_OUT = 0.35;
 const FOV = 26;
 const PIXEL_RATIO = 2;
 const MAX_PIXELS = 2.4e6; // geniş monitörde çizim yükü sınırı: üstüne çıkınca oran 2x'ten aşağı iner
@@ -272,6 +275,15 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
   let staged = false; // laptop şu an orada mı
   let turn = 1; // oradaki tam turun ilerlemesi, 1: dönmüyor
   let glow = 0; // kapanan kapaktaki logonun ışığı
+  let planet = null; // ekran koruyucu: ziyaretçi bir süre dokunmayınca indirilir
+  let planetAsked = false;
+  let paintSaver = () => {}; // görünürlüğünü ekrana uygular
+  let saverOn = false;
+  let saver = 0; // o anki görünürlüğü, 0..1
+  let disposed = false;
+  const idle = createIdleClock(() => {
+    saverOn = false;
+  });
 
   // Hareket kapalıyken ve her şey yerine oturmuşken yeni kare istenmez: GPU boşta kalır.
   function wake() {
@@ -284,6 +296,44 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
     booting = false;
     open = 1;
     glass.finishBoot();
+  }
+
+  // ---------- Ziyaretçi dokunmayınca ekranda ASCII gezegen döner ----------
+  async function preparePlanet() {
+    planetAsked = true;
+    try {
+      const { createPlanet } = await import("./planet.js");
+      if (disposed) return;
+      const made = await createPlanet(renderer, { pause: createPause(), settled: () => gpuDone(renderer) });
+      if (disposed) return made.dispose();
+      paintSaver = glass.addSaver(made.texture);
+      paintSaver(0);
+      planet = made;
+    } catch (error) {
+      if (disposed) return; // laptop hazırlık sürerken kaldırıldı
+      // Gezegen olmadan laptop eskisi gibi dönmeye devam eder
+      console.warn("Ekran koruyucu açılamadı:", error);
+    }
+  }
+  function stepSaver(dt) {
+    // Yalnızca laptop hero'da kendi halinde dönerken: kapak açık, ekranda başka bir iş yokken
+    const free = motion && !booting && !entering && !staged && !drag && closeT === 0 && closeGoal === 0;
+    if (free) {
+      const { prepare, show } = idle.step(dt);
+      if (prepare && !planetAsked) void preparePlanet();
+      // Açılışı görülsün diye ekranın ziyaretçiye dönmesini bekler
+      if (show && planet && !saverOn && Math.cos(yaw - REST) > 0.8) {
+        saverOn = true;
+        if (saver === 0) planet.restart();
+      }
+    } else {
+      idle.reset();
+      saverOn = false;
+    }
+    if (!planet) return;
+    saver = clamp01(saver + (saverOn ? dt / SAVER_IN : -dt / SAVER_OUT));
+    paintSaver(smooth(saver));
+    if (saver > 0 && Math.cos(yaw) > -0.25) planet.advance(dt); // arkası dönükken boşuna çizilmez
   }
 
   function tick(now) {
@@ -339,6 +389,8 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
     }
 
     if (closeT !== closeGoal && !entering) busy = true;
+    stepSaver(dt);
+    if (saver > 0) busy = true;
 
     // Klavye ışığı kapakla birlikte yanar; "durdur" ışığı da o anki renginde dondurur
     if (motion) lightClock += dt;
@@ -548,6 +600,9 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
   function moveCanvas(toStage) {
     if (staged === toStage || entering) return;
     if (booting) finishBoot();
+    saverOn = false;
+    saver = 0;
+    paintSaver(0);
     staged = toStage;
     (toStage ? stage.box : host).append(canvas);
     turn = 1;
@@ -665,6 +720,9 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
 
   function dispose() {
     visible = false;
+    disposed = true;
+    idle.dispose();
+    planet?.dispose();
     window.removeEventListener("scroll", onScroll);
     cancelAnimationFrame(frame);
     resizeObserver.disconnect();
