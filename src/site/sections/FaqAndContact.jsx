@@ -12,16 +12,16 @@ import {
   SpriteIcon,
 } from "../components/UiPrimitives.jsx";
 
-export function FaqSection() {
+export function FaqSection({ id = "sss" }) {
   const { t, lang } = useLang();
   const faq = resolveFaqContent(t, lang);
   if (!faq.items.length) return null;
 
   return (
-    <section id="sss" className={`${WRAP} scroll-mt-28 py-20 md:py-24`}>
+    <section id={id} className={`${WRAP} scroll-mt-28 py-20 md:py-24`}>
       <div className="mb-8 flex items-baseline justify-between gap-4 border-t border-line pt-12">
         <div className="flex items-baseline gap-3">
-          <span className="font-mono text-sm text-accent">(06)</span>
+          <span data-section-index="" className="font-mono text-sm text-accent">(06)</span>
           <h2 className="font-display text-2xl font-semibold tracking-tight md:text-3xl">
             {faq.heading}
           </h2>
@@ -79,14 +79,14 @@ function CopyEmail({ email }) {
   );
 }
 
-export function Contact() {
+export function Contact({ id = "iletisim" }) {
   const { t } = useLang();
   const c = t.contact;
   return (
-    <section id="iletisim" className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
+    <section id={id} className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
       <Reveal>
         <div className="flex items-center gap-3 text-sm text-muted">
-          <span className="font-mono text-accent">({c.index})</span>
+          <span data-section-index="" className="font-mono text-accent">({c.index})</span>
           <span>{c.label}</span>
         </div>
       </Reveal>

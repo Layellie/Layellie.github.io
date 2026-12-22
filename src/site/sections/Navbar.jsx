@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Globe, Mail, Menu, Search, X } from "lucide-react";
+import { BrandWordmark } from "../../components/BrandMark.jsx";
 import { IDENTITY } from "../../content/publicContent.js";
 import { useLang } from "../context/LangContext.jsx";
 import { useModalDialog } from "../hooks/useModalDialog.js";
@@ -9,7 +10,7 @@ import {
   NAV_ACTION_INDICATOR,
   NAV_KEYS,
   SECTION_IDS,
-  WRAP,
+  WIDE_WRAP,
   openMailto,
 } from "../lib/browser.js";
 import { ObfuscatedEmail, SpriteIcon } from "../components/UiPrimitives.jsx";
@@ -41,8 +42,8 @@ function MobileMenuDialog({ onClose, returnFocusRef }) {
       aria-label={lang === "tr" ? "Gezinme menüsü" : "Navigation menu"}
       className="overlay-fade fixed inset-0 z-[70] m-0 h-dvh max-h-none w-screen max-w-none flex-col border-0 bg-canvas p-0 text-ink open:flex xl:hidden"
     >
-      <div className={`${WRAP} flex h-16 items-center justify-between`}>
-        <span className="font-brand text-xl leading-none tracking-[0.04em]">Laye77ie</span>
+      <div className={`${WIDE_WRAP} flex h-16 items-center justify-between`}>
+        <BrandWordmark />
         <button
           type="button"
           autoFocus
@@ -53,7 +54,7 @@ function MobileMenuDialog({ onClose, returnFocusRef }) {
           <X className="h-5 w-5" />
         </button>
       </div>
-      <div className={`${WRAP} flex flex-1 flex-col justify-center gap-2`}>
+      <div className={`${WIDE_WRAP} flex flex-1 flex-col justify-center gap-2`}>
         {NAV_KEYS.map((n, i) => (
           <a
             key={n.href}
@@ -109,13 +110,12 @@ export function Navbar({ mountStage = 6 }) {
       >
         <nav
           aria-label={lang === "tr" ? "Ana gezinme" : "Primary"}
-          className={`${WRAP} flex items-center justify-between transition-[height] duration-300 ${
+          className={`${WIDE_WRAP} flex items-center justify-between max-[359px]:px-3 transition-[height] duration-300 ${
             scrolled ? "h-16" : "h-16 md:h-20"
           }`}
         >
-          <a href="#anasayfa" className="inline-flex items-center gap-2.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-accent" />
-            <span className="font-brand text-xl leading-none tracking-[0.04em]">Laye77ie</span>
+          <a href="#anasayfa" className="inline-flex items-center">
+            <BrandWordmark />
           </a>
 
           <div data-header-controls className="hidden min-w-0 items-center gap-3 xl:flex 2xl:gap-6">

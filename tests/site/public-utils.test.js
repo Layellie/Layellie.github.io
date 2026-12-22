@@ -18,6 +18,14 @@ describe("public site language query and relative push helpers", () => {
     expect(resolveInitialLang("", null)).toBe("tr");
   });
 
+  it("lets the address decide over the remembered language", () => {
+    expect(resolveInitialLang("", "tr", "/en/")).toBe("en");
+    expect(resolveInitialLang("", null, "/en")).toBe("en");
+    expect(resolveInitialLang("", "en", "/tr/")).toBe("tr");
+    expect(resolveInitialLang("", "en", "/")).toBe("en");
+    expect(resolveInitialLang("", null, "/enerji")).toBe("tr");
+  });
+
   it("formats GitHub pushed_at dates in TR and EN", () => {
     const now = new Date("2026-11-23T12:00:00Z").getTime();
     expect(formatRelativePush("2026-11-23T10:00:00Z", "tr", now)).toBe("bugün");

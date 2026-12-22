@@ -244,6 +244,22 @@ describe("AdminApp", () => {
     expect(screen.getByText(/1 değişiklik/i)).toBeTruthy();
   });
 
+  it("lets admin edit the laptop screen texts and flags empty ones", () => {
+    render(<AdminApp initialSession={session} initialContent={structuredClone(content)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Discord Kartı" }));
+
+    const title = screen.getByLabelText(/Laptop ekranı başlığı/);
+    const line = screen.getByLabelText(/Laptop ekranı alt satırı/);
+    expect(title.value).toBe("LAYE77IE");
+
+    fireEvent.change(line, { target: { value: "SAMET" } });
+    expect(line.value).toBe("SAMET");
+    expect(screen.getByText(/1 değişiklik/i)).toBeTruthy();
+
+    fireEvent.change(title, { target: { value: "" } });
+    expect(screen.getByText("Laptop başlığı boş olamaz.")).toBeTruthy();
+  });
+
   it("lets admin edit Hero availability/identity and FAQ items from dedicated tabs", () => {
     render(<AdminApp initialSession={session} initialContent={content} />);
 

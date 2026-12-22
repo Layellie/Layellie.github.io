@@ -1,13 +1,17 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { selectSkillsTicker } from "../../content/publicContent.js";
 import { useLang } from "../context/LangContext.jsx";
+import { usePauseOffscreen } from "../hooks/useViewport.js";
 
 export function Marquee() {
   const { t } = useLang();
+  const ref = useRef(null);
+  usePauseOffscreen(ref);
   const items = useMemo(() => selectSkillsTicker(t.skills), [t.skills]);
   if (!items.length) return null;
   return (
     <div
+      ref={ref}
       role="region"
       className="relative overflow-hidden border-y border-line py-5"
       aria-label={t.skills.title}

@@ -73,6 +73,7 @@ import SkillsEditor from "./editors/SkillsEditor.jsx";
 import TimelineEditor from "./editors/TimelineEditor.jsx";
 import VisualBuilder from "./editors/VisualBuilder.jsx";
 import ReleaseDownloadsPanel from "./components/ReleaseDownloadsPanel.jsx";
+import { BrandMark } from "../components/BrandMark.jsx";
 import {
   AdminReveal,
   Button,
@@ -355,7 +356,7 @@ export default function AdminApp({ initialSession, initialContent }) {
             </div>
           ))}
         </nav>
-        <div className="mt-4 shrink-0 rounded-2xl border border-line bg-surface/60 p-4"><div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-sm font-semibold text-canvas">L</span><div className="min-w-0"><div className="truncate text-sm font-medium">@{session.user?.login || "Layellie"}</div><div className="text-[10px] text-faint">GitHub App session</div></div></div><button type="button" onClick={logout} disabled={logoutBusy} className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-faint transition hover:bg-elevated hover:text-red-300 disabled:cursor-wait disabled:opacity-50"><LogOut className="h-3.5 w-3.5" />{logoutBusy ? "Çıkış yapılıyor…" : "Güvenli çıkış"}</button></div>
+        <div className="mt-4 shrink-0 rounded-2xl border border-line bg-surface/60 p-4"><div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-canvas"><BrandMark className="h-6 w-6" innerClassName="fill-canvas" /></span><div className="min-w-0"><div className="truncate text-sm font-medium">@{session.user?.login || "Layellie"}</div><div className="text-[10px] text-faint">GitHub App session</div></div></div><button type="button" onClick={logout} disabled={logoutBusy} className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-faint transition hover:bg-elevated hover:text-red-300 disabled:cursor-wait disabled:opacity-50"><LogOut className="h-3.5 w-3.5" />{logoutBusy ? "Çıkış yapılıyor…" : "Güvenli çıkış"}</button></div>
       </aside>
 
       <div className="relative lg:pl-[286px]">
@@ -721,7 +722,7 @@ function DiscordPresencePanel({ site, pendingUploads = [], publicSiteOrigin, onC
       </div>
 
       <p className="mt-2 text-xs leading-relaxed text-muted">
-        Hero’da <strong className="font-medium text-ink">Samet Kaşmer</strong> başlığının sağında kendi PP ve Banner’ınla Discord tarzı canlı kart gösterir. Discord’da çevrimiçi, boşta veya meşgul ol fark etmez; sitede her zaman <strong className="font-medium text-emerald-300">Çevrimiçi</strong> görünür.
+        Hero’da <strong className="font-medium text-ink">Samet Kaşmer</strong> başlığının sağındaki 3D laptopun ekranında canlı durumunu gösterir. Laptop yüklenene kadar ve 3D açılamayan cihazlarda aşağıdaki kart görünür. Discord’da çevrimiçi, boşta veya meşgul ol fark etmez; sitede her zaman <strong className="font-medium text-emerald-300">Çevrimiçi</strong> görünür.
       </p>
 
       {/* Canlı profil kartı önizlemesi */}
@@ -735,7 +736,7 @@ function DiscordPresencePanel({ site, pendingUploads = [], publicSiteOrigin, onC
               {avatarSrc ? (
                 <img src={avatarSrc} alt="PP önizleme" className="h-full w-full rounded-full object-cover" />
               ) : (
-                <span className="flex h-full w-full items-center justify-center font-display text-lg font-semibold text-accent">L</span>
+                <span className="flex h-full w-full items-center justify-center text-ink"><BrandMark className="h-7 w-7" /></span>
               )}
               <span className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-[3px] border-[#050507] ${current.enabled ? "bg-emerald-400" : "bg-[#52525b]"}`} />
             </div>
@@ -754,7 +755,7 @@ function DiscordPresencePanel({ site, pendingUploads = [], publicSiteOrigin, onC
             <p className="mt-1.5 truncate text-xs text-muted">{site.tr.hero.role}</p>
           )}
           <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-[#1f1f24] bg-[#0a0a0d] px-3 py-2 font-mono text-[11px] text-ink">
-            <span className="tracking-[0.14em]">C 0 D 3</span>
+            <span className="min-w-0 truncate tracking-[0.14em]">{current.screenLine}</span>
             <span className="text-[10px] text-faint">
               {current.professionalFilter ? "Sadece IDE" : "IDE · Spotify · Oyun"}
             </span>
@@ -827,6 +828,25 @@ function DiscordPresencePanel({ site, pendingUploads = [], publicSiteOrigin, onC
 
       {uploadNote && <div className="mt-2 font-mono text-[11px] text-accent">✓ {uploadNote}</div>}
       {uploadError && <div className="mt-2 text-xs text-red-300">{uploadError}</div>}
+
+      <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+        <TextField
+          label="Laptop ekranı başlığı"
+          hint="En fazla 16 karakter"
+          value={current.screenTitle}
+          onChange={(event) => updatePresence({ screenTitle: event.target.value })}
+          maxLength={16}
+          error={current.screenTitle.trim() ? undefined : "Laptop başlığı boş olamaz."}
+        />
+        <TextField
+          label="Laptop ekranı alt satırı"
+          hint="Ekran boyunca tekrarlanır"
+          value={current.screenLine}
+          onChange={(event) => updatePresence({ screenLine: event.target.value })}
+          maxLength={40}
+          error={current.screenLine.trim() ? undefined : "Laptop alt satırı boş olamaz."}
+        />
+      </div>
 
       <div className="mt-3 space-y-2.5">
         <div className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-canvas/40 px-4 py-3">

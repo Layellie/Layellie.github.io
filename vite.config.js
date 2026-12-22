@@ -26,8 +26,11 @@ function resolveTailwindSources() {
     "./main.jsx",
     "./site",
     "./content/availability.js",
+    "./components/BrandMark.jsx",
     "./components/LegacyProjectVisuals.jsx",
     "./components/PortfolioOverlays.jsx",
+    "./components/SummaryContent.jsx",
+    "./components/TerminalGames.jsx",
     "./components/project-visuals/iconRegistry.jsx",
   ];
   try {

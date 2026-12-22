@@ -242,7 +242,7 @@ export function SectionHeader({ index, title, kicker }) {
   return (
     <div className="relative flex items-end justify-between gap-6 pb-6">
       <div className="flex items-baseline gap-4">
-        <span className="font-mono text-sm text-accent">({index})</span>
+        <span data-section-index="" className="font-mono text-sm text-accent">({index})</span>
         <h2 className="font-display text-[clamp(2rem,5.5vw,3.75rem)] font-semibold leading-none tracking-tight">
           <ScrambleText text={title} triggerOnView />
         </h2>

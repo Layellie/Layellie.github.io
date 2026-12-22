@@ -1,4 +1,4 @@
-import { parsePortfolioFiles } from "../../content/schemas.js";
+import { DEFAULT_DISCORD_PRESENCE, parsePortfolioFiles } from "../../content/schemas.js";
 
 export function clonePortfolio(files) {
   return structuredClone(files);
@@ -293,6 +293,8 @@ function normalizedDiscordPresence(site) {
     professionalFilter: dp?.professionalFilter !== false,
     avatarPath: typeof dp?.avatarPath === "string" ? dp.avatarPath.trim() : "",
     bannerPath: typeof dp?.bannerPath === "string" ? dp.bannerPath.trim() : "",
+    screenTitle: typeof dp?.screenTitle === "string" ? dp.screenTitle.trim() : DEFAULT_DISCORD_PRESENCE.screenTitle,
+    screenLine: typeof dp?.screenLine === "string" ? dp.screenLine.trim() : DEFAULT_DISCORD_PRESENCE.screenLine,
   };
 }
 

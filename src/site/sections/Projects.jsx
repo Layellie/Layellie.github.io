@@ -838,7 +838,7 @@ function ProjectCard({
   );
 }
 
-export function Projects() {
+export function Projects({ id = "projeler" }) {
   const { t } = useLang();
   const p = t.projects;
   const sectionRef = useRef(null);
@@ -876,7 +876,7 @@ export function Projects() {
   }, [repos]);
 
   return (
-    <section ref={sectionRef} id="projeler" className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
+    <section ref={sectionRef} id={id} className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
       <Reveal>
         <SectionHeader index={p.index} title={p.title} kicker={p.kicker} />
       </Reveal>

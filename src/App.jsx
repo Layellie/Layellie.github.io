@@ -6,6 +6,7 @@ import { CONTENT, IDENTITY } from "./content/publicContent.js";
 import { LangCtx, useLang } from "./site/context/LangContext.jsx";
 import { runViewTransition } from "./site/lib/viewTransition.js";
 import {
+  LANG_PATHS,
   NAV_KEYS,
   NOISE,
   SKILL_WIDTH_CLASSES,
@@ -99,16 +100,19 @@ function CommandPalette() {
 function QuickSummaryModal() {
   const { t, lang } = useLang();
   const [open, setOpen] = useState(false);
+  const [autoPrint, setAutoPrint] = useState(false);
   const invokerRef = useRef(null);
 
   useEffect(() => {
-    const onToggle = () =>
+    const onToggle = (event) => {
+      setAutoPrint(event.detail?.print === true);
       setOpen((v) => {
         if (!v && document.activeElement instanceof HTMLElement) {
           invokerRef.current = document.activeElement;
         }
         return !v;
       });
+    };
     window.addEventListener("toggle-summary", onToggle);
     return () => {
       window.removeEventListener("toggle-summary", onToggle);
@@ -124,6 +128,7 @@ function QuickSummaryModal() {
         lang={lang}
         identity={IDENTITY}
         returnFocusRef={invokerRef}
+        autoPrint={autoPrint}
         onClose={() => setOpen(false)}
       />
     </Suspense>
@@ -139,38 +144,54 @@ export default function App() {
     } catch {
       /* erişim reddedilirse */
     }
-    return resolveInitialLang(window.location.search, stored);
+    return resolveInitialLang(window.location.search, stored, window.location.pathname);
   });
 
   const t = CONTENT[lang];
 
   const switchLang = (next) => {
+    // Yalnızca bilerek seçilen dil hatırlanır; /en/ linkine bir kez girmek ana adresi İngilizce yapmamalı
+    try {
+      window.localStorage.setItem("lang", next);
+    } catch {
+      /* erişim reddedilirse */
+    }
     runViewTransition(() => setLang(next));
   };
 
+  // Adres seçili dile uyar: Türkçe "/", İngilizce "/en/"
   useEffect(() => {
+    const syncAddress = () => {
+      try {
+        const url = new URL(window.location.href);
+        const before = url.href;
+        url.pathname = LANG_PATHS[lang];
+        url.searchParams.delete("lang");
+        if (url.href !== before) {
+          window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+        }
+      } catch {
+        /* history API desteklenmiyorsa geç */
+      }
+    };
+    syncAddress();
+    // Laptoptan çıkınca tarayıcı girişteki adrese döner; dil içeride değişmiş olabilir
+    window.addEventListener("popstate", syncAddress);
+    return () => window.removeEventListener("popstate", syncAddress);
+  }, [lang]);
+
+  useEffect(() => {
+    // /tr/ linkiyle gelindiyse adres "/" olur; eski İngilizce seçimi kalırsa yenileyince dil geri dönerdi
     try {
-      window.localStorage.setItem("lang", lang);
+      if (lang === "tr" && window.localStorage.getItem("lang") === "en") window.localStorage.removeItem("lang");
     } catch {
       /* erişim reddedilirse */
     }
     document.documentElement.lang = lang;
     document.title = `${IDENTITY.name} — ${CONTENT[lang].hero.role}`;
-    try {
-      const url = new URL(window.location.href);
-      const currentParam = url.searchParams.get("lang")?.toLowerCase();
-      if (lang === "en") {
-        if (currentParam !== "en") {
-          url.searchParams.set("lang", "en");
-          window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-        }
-      } else if (currentParam === "en" || currentParam === "tr") {
-        url.searchParams.delete("lang");
-        window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-      }
-    } catch {
-      /* history API desteklenmiyorsa geç */
-    }
+    // Telefonlarda "Paylaş" düğmesi adres çubuğunu değil bu adresi gönderir
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) canonical.href = new URL(LANG_PATHS[lang], canonical.href).href;
   }, [lang]);
 
   // Statik kabuktan sonra ekran dışı bölümleri ayrı macrotask'lere bölerek mount et (0 Long Task, TBT = 0 ms).

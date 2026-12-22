@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { SafeIcon } from "../../components/project-visuals/iconRegistry.jsx";
 import { SKILL_RELATIONS } from "../../content/publicContent.js";
 import { useLang } from "../context/LangContext.jsx";
-import { WRAP, skillWidthClass } from "../lib/browser.js";
+import { WRAP, isBehindDialog, skillWidthClass } from "../lib/browser.js";
 import {
   Reveal,
   SectionHeader,
@@ -44,8 +44,12 @@ function highlightElement(el) {
 
 function jumpToDataTarget(attr, value) {
   if (typeof document === "undefined") return;
+  // Laptopun içindeyken hedef kart başka sekmede olabilir: önce o sekme açılır
+  window.dispatchEvent(new CustomEvent("before-card-jump", { detail: { attr } }));
+  // Laptop açıksa arkadaki sayfanın aynı kartı sayılmaz
+  const root = document.querySelector(".laptop-desktop") ?? document;
   const findTarget = () =>
-    Array.from(document.querySelectorAll(`[${attr}]`)).find(
+    Array.from(root.querySelectorAll(`[${attr}]`)).find(
       (node) => node.getAttribute(attr) === value,
     );
   const el = findTarget();
@@ -141,10 +145,13 @@ function SkillTile({ item, certifiedLabel, interactive, active, onSelect }) {
 
 function SkillRelationsPanel({ relations, lang, onClose }) {
   const text = SKILL_CROSSLINK_TEXT[lang] || SKILL_CROSSLINK_TEXT.tr;
+  const panelRef = useRef(null);
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape" || isBehindDialog(panelRef.current)) return;
+      e.preventDefault(); // laptopun içindeyken yalnızca bu panel kapansın
+      onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -153,6 +160,7 @@ function SkillRelationsPanel({ relations, lang, onClose }) {
   const { skill, projects, certificates } = relations;
   return (
     <div
+      ref={panelRef}
       role="region"
       aria-label={`${skill.name} — ${text.projects}`}
       className="modal-pop fixed bottom-4 left-1/2 z-[75] w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 overflow-hidden rounded-2xl border border-accent/35 bg-surface/95 shadow-[0_24px_70px_-18px_rgba(0,0,0,0.9)] backdrop-blur-xl"
@@ -275,7 +283,7 @@ function SkillRelationsPanel({ relations, lang, onClose }) {
   );
 }
 
-export function Skills() {
+export function Skills({ id = "yetenekler" }) {
   const { t, lang } = useLang();
   const s = t.skills;
   const certifiedLabel = t.certificates.verified;
@@ -286,7 +294,7 @@ export function Skills() {
     setSelectedSkillName((current) => (current === name ? null : name));
 
   return (
-    <section id="yetenekler" className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
+    <section id={id} className={`${WRAP} scroll-mt-28 py-28 md:py-40`}>
       <Reveal>
         <SectionHeader index={s.index} title={s.title} kicker={s.kicker} />
       </Reveal>
