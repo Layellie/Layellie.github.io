@@ -219,13 +219,13 @@ function TimerMock({ m, lang = "tr" }) {
         <div className="ml-2 inline-flex items-center gap-2 text-xs text-muted">
           <Gauge className="h-3.5 w-3.5 text-accent" /> StandbyAndTimer
         </div>
-        <span className="ml-auto inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[10px] text-faint">
+        <span className="ml-auto hidden items-center gap-1 rounded-md border border-line px-2 py-1 text-[10px] text-faint min-[420px]:inline-flex">
           <Lock className="h-3 w-3" /> {m.admin}
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 p-5">
-        <div className="col-span-2 rounded-xl border border-line bg-canvas/45 p-5">
+      <div className="grid gap-4 p-5 sm:grid-cols-2">
+        <div className="rounded-xl border border-line bg-canvas/45 p-5 sm:col-span-2">
           <div className="flex items-center justify-between">
             <span className="text-xs uppercase tracking-wider text-faint">{m.timerRes}</span>
             <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-[10px] text-accent">
@@ -272,7 +272,7 @@ function TimerMock({ m, lang = "tr" }) {
             </span>
           </div>
           <div className="mt-3 font-display text-2xl tabular-nums">{standbyGb}</div>
-          <div className="mt-1 flex items-center justify-between gap-2">
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] text-faint">
               {purged ? (lang === "tr" ? "temizlendi" : "purged") : m.cleared}
             </span>
