@@ -82,6 +82,10 @@ export function ObfuscatedEmail({ email, className = "" }) {
   );
 }
 
+/**
+ * Ekrana girince kayarak belirir. `rootMargin` ne kadarı girince başlayacağıdır: dikey piksel ver, yanları 0 bırak.
+ * Yandan gelen kart dar ekranda beklerken büyük ölçüde dışarıdadır; yan pay ya da alan oranı istenirse hiç belirmez.
+ */
 export function Reveal({
   children,
   className = "",
@@ -91,8 +95,7 @@ export function Reveal({
   y = 28,
   x = 0,
   once = false,
-  rootMargin = "-80px",
-  threshold = 0,
+  rootMargin = "-80px 0px",
 }) {
   const ref = useRef(null);
   const [inView, setInView] = useState(() => typeof IntersectionObserver === "undefined");
@@ -112,11 +115,11 @@ export function Reveal({
           setInView(false);
         }
       },
-      { rootMargin, threshold },
+      { rootMargin },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [once, rootMargin, threshold]);
+  }, [once, rootMargin]);
 
   return (
     <div

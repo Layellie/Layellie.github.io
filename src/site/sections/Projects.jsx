@@ -709,8 +709,7 @@ function ProjectCard({
       x={reverse ? 180 : -180}
       duration={1.85}
       ease="cubic-bezier(0.22, 0.88, 0.28, 1)"
-      rootMargin="-40px"
-      threshold={0.12}
+      rootMargin="-120px 0px"
     >
       <TiltCard maxTilt={3} className="rounded-3xl">
         <article
