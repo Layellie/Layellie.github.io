@@ -74,6 +74,10 @@ export function HeroLaptop({ card, avatarPath, children }) {
         flushSync(() => setMotion(on));
         if (on) laptopRef.current.kick();
       },
+      planet: (on) => laptopRef.current.setPlanet(on),
+      turnPlanet: (...angles) => laptopRef.current.turnPlanet(...angles),
+      holdPlanet: (on) => laptopRef.current.holdPlanet(on),
+      stats: () => laptopRef.current?.stats() ?? null,
       attachStage: (...args) => laptopRef.current.attachStage(...args),
     };
     publishLaptop({ remote: remote || null });
