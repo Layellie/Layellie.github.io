@@ -1,6 +1,7 @@
 import { lazy, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
+  Activity,
   Award,
   Code2,
   FileText,
@@ -27,17 +28,20 @@ import { Terminal } from "../sections/Terminal.jsx";
 import { LazyBoundary, LoadFailed } from "./LazyBoundary.jsx";
 import { SpriteIcon } from "./UiPrimitives.jsx";
 
-// Oyunların kodu uygulama ilk açıldığında iner
-const LaptopGames = lazy(() => import("./LaptopGames.jsx"));
-
-function Games() {
-  const { lang } = useLang();
-  return (
-    <LazyBoundary failed={<LoadFailed className="h-full" />}>
-      <LaptopGames lang={lang} />
-    </LazyBoundary>
-  );
+// Sitede karşılığı olmayan uygulamaların kodu ilk açıldıklarında iner
+function lazyApp(load) {
+  const App = lazy(load);
+  return function LazyApp() {
+    const { lang } = useLang();
+    return (
+      <LazyBoundary failed={<LoadFailed className="h-full" />}>
+        <App lang={lang} />
+      </LazyBoundary>
+    );
+  };
 }
+const Games = lazyApp(() => import("./LaptopGames.jsx"));
+const TaskManager = lazyApp(() => import("./LaptopTaskManager.jsx"));
 
 function Resume() {
   const { t, lang } = useLang();
@@ -62,7 +66,7 @@ function Resume() {
   );
 }
 
-// Sayfadaki bölümler, sayfadaki sırayla; ardından menüdeki Özet'in karşılığı CV ve yalnızca burada olan oyunlar.
+// Sayfadaki bölümler, sayfadaki sırayla; ardından menüdeki Özet'in karşılığı CV ve yalnızca burada olanlar.
 // Yalnızca HTML kimlikleri farklı, sayfadakilerle çakışmasın
 const APPS = [
   { id: "about", Icon: UserRound, View: () => <About id="laptop-hakkimda" /> },
@@ -87,6 +91,7 @@ const APPS = [
   },
   { id: "cv", label: "CV", Icon: FileText, View: Resume },
   { id: "games", label: { tr: "Oyunlar", en: "Games" }, Icon: Gamepad2, View: Games },
+  { id: "tasks", label: { tr: "Görevler", en: "Tasks" }, Icon: Activity, View: TaskManager },
 ];
 
 // Üst bardaki adı laptop ekranındaki yerine (`spot`, penceredeki px) taşıyan transform; ölçülemezse null
