@@ -19,6 +19,7 @@ const COMMANDS = [
   { id: "lid", tr: "kapak", en: "lid" },
   { id: "spin", tr: "döndür", en: "spin" },
   { id: "stop", tr: "durdur", en: "stop" },
+  { id: "planet", tr: "gezegen", en: "planet" },
 ];
 
 const AUTO = { tr: "otomatik", en: "auto" };
@@ -34,6 +35,7 @@ const TEXT = {
       lid: "kapağı aç veya kapat (kapak kapat)",
       spin: "laptopu döndür",
       stop: "dönmeyi durdur",
+      planet: "ASCII gezegeni ekranda aç, elle çevir",
     },
     missing: "3D laptop şu an yok: henüz yükleniyor ya da bu tarayıcı desteklemiyor.",
     here: "Laptopu buradan yönetebilirsin:",
@@ -45,6 +47,10 @@ const TEXT = {
     lidUsage: "Kullanım: kapak aç | kapak kapat",
     spin: "Dönüyor…",
     stop: "Durdu.",
+    planet: "Gezegen geliyor… Sürükleyerek ya da ok tuşlarıyla çevir.",
+    planetClosed: "Gezegen kapandı.",
+    planetFailed: "Gezegen açılamadı. Sayfayı yenileyip tekrar dene.",
+    planetUsage: "Kullanım: gezegen | gezegen kapat",
     later: "Laptopun içindesin, çıkınca göreceksin.",
   },
   en: {
@@ -54,6 +60,7 @@ const TEXT = {
       lid: "open or close the lid (lid close)",
       spin: "spin the laptop",
       stop: "stop spinning",
+      planet: "open the ASCII planet on the screen and turn it",
     },
     missing: "No 3D laptop right now: it is still loading, or this browser does not support it.",
     here: "You can control the laptop from here:",
@@ -65,6 +72,10 @@ const TEXT = {
     lidUsage: "Usage: lid open | lid close",
     spin: "Spinning…",
     stop: "Stopped.",
+    planet: "The planet is coming… Drag it or use the arrow keys to turn it.",
+    planetClosed: "Planet closed.",
+    planetFailed: "The planet could not be opened. Reload the page and try again.",
+    planetUsage: "Usage: planet | planet close",
     later: "You are inside the laptop; you will see it when you leave.",
   },
 };
@@ -89,7 +100,7 @@ export function laptopArguments(name, lang) {
   const id = COMMANDS.find((command) => same(plain(name), command))?.id;
   const pick = (names) => names[lang] ?? names.tr;
   if (id === "light") return [...COLORS, AUTO, OFF].map(pick);
-  if (id === "lid") return [OPEN, CLOSE].map(pick);
+  if (id === "lid" || id === "planet") return [OPEN, CLOSE].map(pick);
   return [];
 }
 
@@ -99,9 +110,10 @@ const toHex = (word) =>
 
 /**
  * Komutu laptopa uygular.
+ * @param {(line: { text: string, tone: string }) => void} [say] Sonucu sonradan belli olan komutun ek satırı
  * @returns {{ text: string, tone: string }[] | null} Terminale yazılacak satırlar; laptop komutu değilse null
  */
-export function runLaptopCommand(name, args, lang, remote) {
+export function runLaptopCommand(name, args, lang, remote, say = () => {}) {
   const command = COMMANDS.find((c) => same(plain(name), c));
   if (!command) return null;
   const text = copy(lang);
@@ -130,6 +142,12 @@ export function runLaptopCommand(name, args, lang, remote) {
       if (!close && !same(words[0] ?? "", OPEN)) return [line(text.lidUsage, "muted")];
       remote.lid(close);
       return done(line(close ? text.closed : text.opened, "accent"));
+    }
+    case "planet": {
+      const close = words[0] === "kapa" || same(words[0] ?? "", CLOSE);
+      if (words.length && !close && !same(words[0], OPEN)) return [line(text.planetUsage, "muted")];
+      void remote.planet(!close).then((opened) => opened || say(line(text.planetFailed, "error")));
+      return close ? [line(text.planetClosed, "accent")] : done(line(text.planet, "accent"));
     }
     case "spin":
     case "stop":

@@ -224,6 +224,7 @@ describe("HeroLaptop", () => {
     expect(desktop.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       ...Object.keys(expected),
       "Oyunlar",
+      "Görevler",
     ]);
     for (const [name, selector] of Object.entries(expected)) {
       fireEvent.click(desktop.getByRole("tab", { name }));
@@ -248,7 +249,8 @@ describe("HeroLaptop", () => {
     const desktop = await enterDesktop();
     const tab = (name) => desktop.getByRole("tab", { name });
     fireEvent.keyDown(tab("Hakkımda"), { key: "ArrowLeft" }); // baştan sona sarar
-    expect(document.activeElement).toBe(tab("Oyunlar"));
+    expect(document.activeElement).toBe(tab("Görevler"));
+    fireEvent.keyDown(tab("Görevler"), { key: "ArrowLeft" });
     fireEvent.keyDown(tab("Oyunlar"), { key: "ArrowLeft" });
     fireEvent.keyDown(tab("CV"), { key: "ArrowLeft" });
     fireEvent.keyDown(tab("İletişim"), { key: "ArrowLeft" });

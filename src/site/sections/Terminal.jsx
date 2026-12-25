@@ -6,8 +6,9 @@ import { useLang } from "../context/LangContext.jsx";
 import { SITE_BUILD, WRAP } from "../lib/browser.js";
 import { laptopArguments, laptopHelp, plain, runLaptopCommand } from "../lib/laptopCommands.js";
 import { useLaptop } from "../lib/laptopRemote.js";
-import { prefersReducedMotion } from "../lib/mediaPreferences.js";
+import { isCoarsePointer, prefersReducedMotion } from "../lib/mediaPreferences.js";
 import { LazyBoundary, loadFailedText } from "../components/LazyBoundary.jsx";
+import { PlanetControls } from "../components/PlanetControls.jsx";
 import { Reveal, SectionHeader } from "../components/UiPrimitives.jsx";
 
 // Terminal mini oyunları (snake / typing) yalnızca kullanıcı komut girdiğinde yüklenir.
@@ -39,6 +40,7 @@ const QUICK_COMMANDS = [
   { cmd: "cat standby", label: "cat standby" },
   { cmd: "status", label: "status" },
   { cmd: "laptop", label: "laptop" },
+  { cmd: "planet", label: { tr: "gezegen", en: "planet" } },
   { cmd: "snake", label: "snake" },
   { cmd: "typing", label: "typing" },
   { cmd: "help", label: "help" },
@@ -114,6 +116,8 @@ const TERMINAL_EXTRA_TEXT = {
   },
 };
 
+const SCREEN_READY = { shown: true, shut: false, planet: false };
+
 /** `onLaptop`: 3D laptop varsa terminal onun ekranında durur; laptopun içindeki uygulama bunu kapatır. */
 export function Terminal({ id = "terminal", onLaptop = true }) {
   const { t, lang } = useLang();
@@ -142,8 +146,8 @@ export function Terminal({ id = "terminal", onLaptop = true }) {
   const laptop = useLaptop();
   const staged = onLaptop && Boolean(laptop); // terminal 3D laptopun ekranında mı
   const remote = laptop?.remote ?? null;
-  // Laptop ekranı düz ve açık mı, kapağı ziyaretçi mi kapattı
-  const [screenState, setScreenState] = useState({ shown: true, shut: false });
+  // Laptop ekranı düz ve açık mı, kapağı ziyaretçi mi kapattı, terminalin yerinde gezegen mi var
+  const [screenState, setScreenState] = useState(SCREEN_READY);
 
   const stageRef = useRef(null);
   const screenRef = useRef(null);
@@ -179,7 +183,7 @@ export function Terminal({ id = "terminal", onLaptop = true }) {
     const detach = remote.attachStage(stageRef.current, screenRef.current, setScreenState);
     return () => {
       detach();
-      setScreenState({ shown: true, shut: false });
+      setScreenState(SCREEN_READY);
     };
   }, [staged, remote]);
 
@@ -206,7 +210,9 @@ export function Terminal({ id = "terminal", onLaptop = true }) {
     const [name, ...rest] = trimmed.toLowerCase().split(/\s+/);
     const arg = rest.join(" ");
 
-    const laptopLines = runLaptopCommand(name, rest, lang, remote);
+    const laptopLines = runLaptopCommand(name, rest, lang, remote, (line) =>
+      setLines((prev) => [...prev, line]),
+    );
     if (laptopLines) return laptopLines;
 
     switch (name) {
@@ -412,6 +418,7 @@ export function Terminal({ id = "terminal", onLaptop = true }) {
   }
 
   function executeCommand(raw) {
+    if (screenState.planet) remote.planet(false); // hızlı komutun çıktısı gezegenin arkasında kalmasın
     const result = runCommand(raw);
     if (result === "CLEAR") {
       stopStream();
@@ -541,11 +548,11 @@ export function Terminal({ id = "terminal", onLaptop = true }) {
           type="button"
           onClick={() => {
             if (activeGame) setActiveGame(null);
-            executeCommand(item.cmd);
+            executeCommand(item.label[lang] ?? item.cmd);
           }}
           className="rounded-full border border-line bg-surface/70 px-2.5 py-1 font-mono text-[11px] text-muted transition-colors hover:border-accent/45 hover:bg-elevated hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
-          {item.label}
+          {item.label[lang] ?? item.label}
         </button>
       ))}
     </div>
@@ -555,6 +562,11 @@ export function Terminal({ id = "terminal", onLaptop = true }) {
     setActiveGame(null);
     if (line) setLines((prev) => [...prev, line]);
     requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  const closePlanet = () => {
+    flushSync(() => remote.planet(false)); // terminal yeniden odaklanabilir olsun
+    if (!isCoarsePointer()) inputRef.current?.focus({ preventScroll: true }); // telefonda klavye açılmasın
   };
 
   const body = (
@@ -642,12 +654,13 @@ export function Terminal({ id = "terminal", onLaptop = true }) {
             <div
               ref={screenRef}
               className="terminal-screen"
-              data-shown={screenState.shown}
-              inert={screenState.shut ? "" : undefined}
+              data-shown={screenState.shown && !screenState.planet}
+              inert={screenState.shut || screenState.planet ? "" : undefined}
             >
               {titleBar}
               {body}
             </div>
+            {screenState.planet && <PlanetControls lang={lang} remote={remote} onClose={closePlanet} />}
             {screenState.shut && (
               <button
                 type="button"

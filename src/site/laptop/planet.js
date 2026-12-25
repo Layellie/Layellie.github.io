@@ -18,14 +18,17 @@ import {
   Vector2,
   WebGLRenderTarget,
 } from "three";
+import { createTurn } from "./turn.js";
 
 const WIDTH = 1280;
 const HEIGHT = 720;
 const COLS = 120;
 const ROWS = 36;
 const FRAME = 1 / 30; // gezegen yavaş döner, daha sık çizmek fark edilmiyor
+const TURNING_FRAME = 1 / 60; // elle çevrilirken
 const SPIN = 0.06; // radyan/sn
 const FIRST_SPIN = 0.9; // karaların göründüğü taraf
+const MAX_TILT = 1.1; // kutuplar tam öne gelince karakterler bulanıklaşıyor
 const OPENING = 2; // açılış taramasının değeri burada biter
 const OPENING_SECONDS = 3.2;
 
@@ -58,7 +61,7 @@ float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); 
 const SCENE = `${COMMON}
 const float R = 0.7;
 const vec3 SUN = vec3(-0.4839, 0.2516, 0.8381);
-uniform float uTime, uSpin, uBoot;
+uniform float uTime, uSpin, uTilt, uBoot;
 uniform int uOctaves, uThree;
 uniform vec2 uJitter;
 
@@ -95,7 +98,7 @@ void main(){
   if(r2 < 1.0){
     float z = sqrt(1.0 - r2);
     vec3 n = vec3(qv, z);
-    mat3 M = rotY(-uSpin) * rotX(-0.41);
+    mat3 M = rotY(-uSpin) * rotX(-0.41 - uTilt);
     vec3 o = M * n;
     vec3 Lo = M * SUN;
     vec3 up = abs(o.y) > 0.98 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
@@ -356,7 +359,15 @@ export async function createPlanet(renderer, { pause, settled }) {
     mesh.frustumCulled = false;
     return { mesh, uniforms };
   };
-  const scene = pass(SCENE, { uTime: 0, uSpin: 0, uBoot: 0, uJitter: new Vector2(), uOctaves: 6, uThree: 3 });
+  const scene = pass(SCENE, {
+    uTime: 0,
+    uSpin: 0,
+    uTilt: 0,
+    uBoot: 0,
+    uJitter: new Vector2(),
+    uOctaves: 6,
+    uThree: 3,
+  });
   const resolve = pass(RESOLVE, {
     uTime: 0,
     uRamp: RAMP.length,
@@ -401,15 +412,23 @@ export async function createPlanet(renderer, { pause, settled }) {
   let boot = 0;
   let due = 0;
   let slot = 0;
+  let held = false;
+  const spin = createTurn(FIRST_SPIN, { drift: SPIN });
+  const tilt = createTurn(0, { limit: MAX_TILT });
 
   function drawSample() {
-    const { uTime, uSpin, uBoot, uJitter } = scene.uniforms;
+    const { uTime, uSpin, uTilt, uBoot, uJitter } = scene.uniforms;
     uTime.value = clock;
-    uSpin.value = FIRST_SPIN + clock * SPIN;
+    uSpin.value = spin.angle;
+    uTilt.value = tilt.angle;
     uBoot.value = boot;
     uJitter.value.fromArray(JITTER[slot]);
     draw(scene, samples[slot]);
     slot = (slot + 1) % samples.length;
+  }
+  // Görüntü 4 örneğin ortalamasıdır: hızlı dönerken hepsi yenilenmezse eski kareler iz bırakır
+  function drawSamples() {
+    for (let i = 0; i < samples.length; i++) drawSample();
   }
   function drawPicture() {
     resolve.uniforms.uTime.value = clock;
@@ -421,23 +440,47 @@ export async function createPlanet(renderer, { pause, settled }) {
   return {
     texture: picture.texture,
 
-    /** Gezegen ortadan dışarı doğru yeniden açılır; önceki açılıştan görüntü kalmaz. */
-    restart() {
-      boot = 0;
+    /** Gezegen ortadan dışarı doğru yeniden açılır; önceki açılıştan görüntü kalmaz. `still`: açılmış olarak durur. */
+    restart(still) {
+      boot = still ? OPENING : 0;
       due = 0;
-      for (let i = 0; i < samples.length; i++) drawSample();
+      drawSamples();
       drawPicture();
     },
 
-    /** Süreyi ilerletir, sırası geldiyse yeni kareyi çizer. */
-    advance(dt) {
-      clock += dt;
-      boot = Math.min(OPENING, boot + (dt * OPENING) / OPENING_SECONDS);
+    /** Ziyaretçi tuttu ya da bıraktı. */
+    hold(on) {
+      held = on;
+    },
+
+    /** Elle çevirir (radyan): `yaw` sağa, `pitch` aşağı. */
+    turn(yaw, pitch) {
+      spin.add(yaw);
+      tilt.add(pitch);
+    },
+
+    /**
+     * Süreyi ilerletir, sırası geldiyse yeni kareyi çizer.
+     * @param {boolean} still Hareket kapalı: yalnızca elle çevrilince çizilir
+     * @returns {boolean} Elle verilen dönüş sürüyor mu
+     */
+    advance(dt, still) {
+      const spinning = spin.step(dt, held, still);
+      const tilting = tilt.step(dt, held, still);
+      const turning = spinning || tilting;
+      if (still && !turning) return false;
+      if (!still) {
+        clock += dt;
+        boot = Math.min(OPENING, boot + (dt * OPENING) / OPENING_SECONDS);
+      }
+      const frame = turning ? TURNING_FRAME : FRAME;
       due += dt;
-      if (due < FRAME) return;
-      due %= FRAME;
-      drawSample();
+      if (due < frame && !still) return turning;
+      due %= frame;
+      if (turning) drawSamples();
+      else drawSample();
       drawPicture();
+      return turning;
     },
 
     dispose,

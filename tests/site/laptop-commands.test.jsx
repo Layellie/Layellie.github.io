@@ -17,6 +17,9 @@ beforeEach(() => {
     light: vi.fn(),
     lid: vi.fn(),
     spin: vi.fn(),
+    planet: vi.fn(async () => true),
+    turnPlanet: vi.fn(),
+    holdPlanet: vi.fn(),
     attachStage: vi.fn(() => detach),
   };
 });
@@ -47,6 +50,23 @@ describe("laptop commands", () => {
     run("döndür");
     run("durdur");
     expect(remote.spin.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("opens and closes the planet, and says so when it could not be opened", async () => {
+    for (const line of ["gezegen", "planet", "gezegen aç"]) expect(run(line)[0].tone).toBe("accent");
+    run("gezegen kapat");
+    run("planet close");
+    expect(remote.planet.mock.calls).toEqual([[true], [true], [true], [false], [false]]);
+    expect(run("gezegen mars").at(-1).text).toMatch(/^Kullanım/);
+
+    const say = vi.fn();
+    remote.planet.mockResolvedValue(false);
+    runLaptopCommand("planet", [], "en", remote, say);
+    await vi.waitFor(() => expect(say).toHaveBeenCalledOnce());
+    expect(say.mock.calls[0][0]).toMatchObject({
+      tone: "error",
+      text: expect.stringMatching(/could not be opened/),
+    });
   });
 
   it("explains a wrong use instead of changing the laptop", () => {
@@ -119,6 +139,53 @@ describe("Terminal", () => {
     expect(document.activeElement).toBe(screen.getByRole("textbox"));
   });
 
+  it("gives its place to the planet, which turns by dragging and by keys and closes with Escape", () => {
+    publishLaptop({ remote });
+    const { container } = show();
+    const onChange = remote.attachStage.mock.calls[0][2];
+    remote.planet.mockImplementation(async (on) => {
+      onChange({ shown: true, shut: false, planet: on });
+      return true;
+    });
+    act(() => fireEvent.click(screen.getByRole("button", { name: "gezegen" })));
+    const planet = screen.getByRole("group", { name: /ASCII gezegen/ });
+    expect(document.activeElement).toBe(planet);
+    expect(screenOf(container).dataset.shown).toBe("false");
+    expect(screenOf(container).hasAttribute("inert")).toBe(true);
+
+    fireEvent.keyDown(planet, { key: "ArrowRight" });
+    expect(remote.turnPlanet.mock.lastCall[0]).toBeGreaterThan(0);
+
+    planet.setPointerCapture = vi.fn();
+    Object.defineProperty(planet, "clientHeight", { value: 400 });
+    const pointer = (type, clientX, clientY) =>
+      fireEvent(
+        planet,
+        Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY }), { pointerId: 1 }),
+      );
+    pointer("pointermove", 90, 90); // basmadan gezdirmek çevirmez
+    expect(remote.turnPlanet).toHaveBeenCalledOnce();
+    pointer("pointerdown", 100, 100);
+    pointer("pointermove", 170, 65);
+    expect(remote.turnPlanet.mock.lastCall.map((angle) => angle.toFixed(2))).toEqual(["0.50", "-0.25"]);
+    pointer("pointerup", 170, 65);
+    expect(remote.holdPlanet.mock.calls).toEqual([[true], [false]]);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(remote.planet).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole("group", { name: /ASCII gezegen/ })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  });
+
+  it("closes the planet before running another command", () => {
+    publishLaptop({ remote });
+    show();
+    const onChange = remote.attachStage.mock.calls[0][2];
+    act(() => onChange({ shown: true, shut: false, planet: true }));
+    fireEvent.click(screen.getByRole("button", { name: "help" }));
+    expect(remote.planet).toHaveBeenLastCalledWith(false);
+  });
+
   it("stays a plain window inside the laptop, where its commands still work", () => {
     publishLaptop({ remote });
     const { container } = show(<Terminal id="laptop-terminal" onLaptop={false} />);
@@ -134,5 +201,6 @@ describe("Terminal", () => {
     expect(type("ışık mavi tur", "Tab")).toBe("ışık mavi turuncu");
     expect(type("kapak k", "Tab")).toBe("kapak kapat");
     expect(type("cat stand", "Tab")).toBe("cat standby");
+    expect(type("gez", "Tab")).toBe("gezegen ");
   });
 });

@@ -43,6 +43,7 @@ const TURN_SECONDS = 2; // "döndür" komutunun orada attırdığı tam tur
 const TURN_DIP = 0.36; // dönerken köşeler kameraya yaklaşır; kesilmesin diye laptop bu kadar geri çekilir
 const SAVER_IN = 0.8; // ekran koruyucunun belirme ve dokununca sönme süresi
 const SAVER_OUT = 0.35;
+const SAVER_OUT_STAGED = 1; // terminal önce üstünü örter, altından laptopun ekranı görünmesin
 const FOV = 26;
 const PIXEL_RATIO = 2;
 const MAX_PIXELS = 2.4e6; // geniş monitörde çizim yükü sınırı: üstüne çıkınca oran 2x'ten aşağı iner
@@ -275,8 +276,9 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
   let staged = false; // laptop şu an orada mı
   let turn = 1; // oradaki tam turun ilerlemesi, 1: dönmüyor
   let glow = 0; // kapanan kapaktaki logonun ışığı
-  let planet = null; // ekran koruyucu: ziyaretçi bir süre dokunmayınca indirilir
-  let planetAsked = false;
+  let planet = null; // ekran koruyucu: ziyaretçi bir süre dokunmayınca ya da terminalden isteyince indirilir
+  let planetReady = null; // hazırlığın sonucu (Promise); istenmediyse null
+  let planetKept = false; // terminalden açıldı: dokununca kapanmaz
   let paintSaver = () => {}; // görünürlüğünü ekrana uygular
   let saverOn = false;
   let saver = 0; // o anki görünürlüğü, 0..1
@@ -299,41 +301,85 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
   }
 
   // ---------- Ziyaretçi dokunmayınca ekranda ASCII gezegen döner ----------
-  async function preparePlanet() {
-    planetAsked = true;
+  async function createSaver() {
     try {
       const { createPlanet } = await import("./planet.js");
-      if (disposed) return;
+      if (disposed) return false;
       const made = await createPlanet(renderer, { pause: createPause(), settled: () => gpuDone(renderer) });
-      if (disposed) return made.dispose();
+      if (disposed) {
+        made.dispose();
+        return false;
+      }
       paintSaver = glass.addSaver(made.texture);
       paintSaver(0);
       planet = made;
+      wake();
+      return true;
     } catch (error) {
-      if (disposed) return; // laptop hazırlık sürerken kaldırıldı
-      // Gezegen olmadan laptop eskisi gibi dönmeye devam eder
-      console.warn("Ekran koruyucu açılamadı:", error);
+      // Gezegen olmadan laptop eskisi gibi dönmeye devam eder. Laptop kaldırıldıysa hata beklenir
+      if (!disposed) console.warn("Ekran koruyucu açılamadı:", error);
+      return false;
     }
   }
+  const preparePlanet = () => (planetReady ??= createSaver());
+  /** Bir kare ilerletir. Görünürlüğü değişiyorsa ya da gezegen elle dönüyorsa true: yeni kare gerekir. */
   function stepSaver(dt) {
-    // Yalnızca laptop hero'da kendi halinde dönerken: kapak açık, ekranda başka bir iş yokken
-    const free = motion && !booting && !entering && !staged && !drag && closeT === 0 && closeGoal === 0;
-    if (free) {
+    const open = !booting && !entering && closeT === 0 && closeGoal === 0;
+    if (open && planetKept) {
+      idle.reset();
+      saverOn = Boolean(planet) && turn === 1;
+    } else if (open && motion && !staged && !drag) {
+      // Kendiliğinden yalnızca hero'da, laptop kendi halinde dönerken açılır
       const { prepare, show } = idle.step(dt);
-      if (prepare && !planetAsked) void preparePlanet();
+      if (prepare) void preparePlanet();
       // Açılışı görülsün diye ekranın ziyaretçiye dönmesini bekler
-      if (show && planet && !saverOn && Math.cos(yaw - REST) > 0.8) {
-        saverOn = true;
-        if (saver === 0) planet.restart();
-      }
+      if (show && planet && Math.cos(yaw - REST) > 0.8) saverOn = true;
     } else {
       idle.reset();
       saverOn = false;
     }
-    if (!planet) return;
-    saver = clamp01(saver + (saverOn ? dt / SAVER_IN : -dt / SAVER_OUT));
+    if (!planet) return false;
+    if (saverOn && saver === 0) {
+      planet.restart(!motion);
+      if (staged) saver = 1; // terminal henüz üstünde, söndükçe altından görünür
+    }
+    const goal = saverOn ? 1 : 0;
+    const out = staged ? SAVER_OUT_STAGED : SAVER_OUT;
+    saver = clamp01(saver + (saverOn ? dt / SAVER_IN : -dt / out));
     paintSaver(smooth(saver));
-    if (saver > 0 && Math.cos(yaw) > -0.25) planet.advance(dt); // arkası dönükken boşuna çizilmez
+    if (saver === 0) return false;
+    // Arkası dönükken boşuna çizilmez
+    const turning = Math.cos(yaw) > -0.25 && planet.advance(dt, !motion);
+    return motion || turning || saver !== goal;
+  }
+
+  /**
+   * Terminalden: gezegeni beklemeden açar ve açık tutar, ya da kapatır.
+   * @returns {Promise<boolean>} Açılamadıysa false
+   */
+  async function setPlanet(on) {
+    planetKept = on;
+    if (!on) {
+      saverOn = false;
+      report();
+      wake();
+      return true;
+    }
+    // Gezegen kapalı kapağın arkasında kalmasın: kapak açılır, laptop ekranın ortasına gelir
+    lidShut = false;
+    if (staged && lidGoal() === 1) stage.box.scrollIntoView({ block: "center" });
+    onScroll();
+    wake();
+    const retry = Boolean(planetReady); // kendiliğinden hazırlanırken inememiş olabilir
+    let made = await preparePlanet();
+    if (!made && retry && !disposed) {
+      planetReady = null;
+      made = await preparePlanet();
+    }
+    if (made || disposed) return true;
+    planetReady = null; // komut tekrar yazılınca yeniden denensin
+    planetKept = false;
+    return false;
   }
 
   function tick(now) {
@@ -389,8 +435,7 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
     }
 
     if (closeT !== closeGoal && !entering) busy = true;
-    stepSaver(dt);
-    if (saver > 0) busy = true;
+    if (stepSaver(dt)) busy = true;
 
     // Klavye ışığı kapakla birlikte yanar; "durdur" ışığı da o anki renginde dondurur
     if (motion) lightClock += dt;
@@ -477,6 +522,7 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
   function enter(onInside) {
     if (entering || booting || staged || !motion || closing > 0.5) return false;
     const goal = nearestTurn(yaw, 0);
+    planetKept = false;
     poseOpen(goal, fit);
     resizeObserver.disconnect();
     entering = { t: 0, direction: 1, yaw, goal, lid: 1 - closing, onInside, ...frameWindow() };
@@ -574,8 +620,8 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
   // ---------- Terminal bölümünde laptop sabit durur, ekranında sayfanın terminali açılır ----------
   /**
    * Terminalin yerini tanıtır. `box` yaklaşınca laptop oraya, hero yaklaşınca yerine geçer.
-   * `screen`: laptopun ekranının tam üstüne oturacağı öğe. `onChange({ shown, shut })`: ekran düz ve açık mı,
-   * kapağı ziyaretçi mi kapattı.
+   * `screen`: laptopun ekranının tam üstüne oturacağı öğe. `onChange({ shown, shut, planet })`: ekran düz ve
+   * açık mı, kapağı ziyaretçi mi kapattı, ekranda gezegen mi var.
    * @returns {() => void} Yeri kaldırır
    */
   function attachStage(box, screenBox, onChange) {
@@ -600,6 +646,7 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
   function moveCanvas(toStage) {
     if (staged === toStage || entering) return;
     if (booting) finishBoot();
+    planetKept = false;
     saverOn = false;
     saver = 0;
     paintSaver(0);
@@ -642,7 +689,11 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
   // Terminal yalnızca ekran düz ve açıkken görünür; değişince haber verilir
   function report() {
     if (!stage || !staged) return;
-    const next = { shown: closeT === 0 && closeGoal === 0 && turn === 1, shut: lidShut };
+    const next = {
+      shown: closeT === 0 && closeGoal === 0 && turn === 1,
+      shut: lidShut,
+      planet: saverOn,
+    };
     const told = JSON.stringify(next);
     if (told === stage.told) return;
     stage.told = told;
@@ -804,6 +855,32 @@ async function buildLaptop(host, renderer, assets, { card, motion, signal, onSel
         spin = SPIN_KICK;
       }
       wake();
+    },
+    setPlanet,
+    /** Gezegeni elle çevirir (radyan). */
+    turnPlanet(yaw, pitch) {
+      planet?.turn(yaw, pitch);
+      wake();
+    },
+    holdPlanet(on) {
+      planet?.hold(on);
+      wake();
+    },
+    /** Son çizilen karenin gerçek değerleri; laptopun içindeki görev yöneticisi gösterir. */
+    stats() {
+      const gl = renderer.getContext();
+      const names = gl.getExtension("WEBGL_debug_renderer_info");
+      const { render, memory, programs } = renderer.info;
+      return {
+        draws: render.calls,
+        triangles: render.triangles,
+        textures: memory.textures,
+        programs: programs.length,
+        width: canvas.width,
+        height: canvas.height,
+        gpu: String(gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? ""),
+        planet: Boolean(planet),
+      };
     },
     attachStage,
     enter,
